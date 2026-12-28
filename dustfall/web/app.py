@@ -7,7 +7,7 @@ from pyodide.ffi import create_proxy
 
 from ..config import EYE_HEIGHT
 from ..simulation import Controls, World
-from . import scenery
+from . import cinema, scenery
 from .audio import Audio
 from .effects import Effects
 from .hud import Hud
@@ -52,11 +52,15 @@ class App:
         self.scene = three.Scene.new()
         self.camera = three.PerspectiveCamera.new(FIELD_OF_VIEW, 1, 0.05, 600)
         self.camera.rotation.order = "YXZ"
-        scenery.build(self.scene)
         self.muzzle_light = three.PointLight.new("#ffc070", 0, 12)
         self.scene.add(self.muzzle_light)
 
         self.models = Models(self.renderer)
+        front = cinema.build(self.models.surfaces)
+        scenery.build(self.scene, self.models.surfaces, front.clone())
+        self.flashlight = three.SpotLight.new("#fff1d8", 190, 40, 0.44, 0.65, 1.5)
+        self.scene.add(self.flashlight)
+        self.scene.add(self.flashlight.target)
         self.view_model = ViewModel(self.models.surfaces)
         self.effects = Effects(self.scene)
         self.hud = Hud()
@@ -77,7 +81,7 @@ class App:
         self.last_time = None
         self.views = {}  # simulation id -> ZombieView or mesh
         self.bodies = []  # Zombies playing their death animation
-        self.title = TitleScreen(self.models.surfaces)
+        self.title = TitleScreen(self.models.surfaces, front)
         self.menu = Menu(self.play, lambda: self.play(restart=True), self.show_title)
         self.new_game()
         self._bind_input()
@@ -211,7 +215,7 @@ class App:
         self.on_title = True
         self.hud.el["hud"].hidden = True
         self.new_game()
-        self.menu.show("Play", "They come up at dusk. Hold the yard.", best=self.best, title_scene=True)
+        self.menu.show("Play", "They come up after dark. Hold the yard.", best=self.best, title_scene=True)
 
     def play(self, restart=False):
         if restart or self.world.over:
@@ -276,7 +280,7 @@ class App:
 
     def frame(self, now):
         window.requestAnimationFrame(self.frame_proxy)
-        dt = 0 if self.last_time is None else min((now - self.last_time) / 1000, 0.05)
+        dt = 0 if self.last_time is None else max(0, min((now - self.last_time) / 1000, 0.05))
         self.last_time = now
         if self.on_title:
             self.title.update(dt)
@@ -308,10 +312,14 @@ class App:
         p = self.world.player
         self.camera.position.set(p.pos[0], p.pos[1] + EYE_HEIGHT, p.pos[2])
         self.camera.rotation.set(min(p.pitch + p.recoil, 1.55), p.yaw, 0)
+        x, y, z = p.eye
+        dx, dy, dz = p.aim()
+        self.flashlight.position.set(x, y - 0.15, z)
+        self.flashlight.target.position.set(x + dx * 10, y + dy * 10, z + dz * 10)
         if self.playing:
             self.view_model.update(dt, hypot(p.vel[0], p.vel[2]), p.grounded,
                                    self.world.reload_timer > 0, self.world.sights)
-            self.muzzle_light.intensity = 25 if self.view_model.flash_time > 0 else 0
+            self.muzzle_light.intensity = 60 if self.view_model.flash_time > 0 else 0
 
     def groan(self, dt):
         """Every so often, one of the nearer zombies moans."""

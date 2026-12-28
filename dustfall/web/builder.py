@@ -100,9 +100,9 @@ class Surfaces:
 
     @staticmethod
     def _reflections(renderer):
-        """A tiny sunset studio, baked into a reflection map for the metal."""
+        """A tiny night-time street, baked into a reflection map for the metal."""
         room = three.Scene.new()
-        room.background = three.Color.new("#4a5560")
+        room.background = three.Color.new("#1c2830")
 
         def panel(color, strength, position, size):
             material = three.MeshBasicMaterial.new(js(color=color, side=three.DoubleSide))
@@ -111,10 +111,10 @@ class Surfaces:
             m.position.set(*position)
             room.add(m)
 
-        panel("#8a5a40", 0.7, (0, -5, 0), (20, 0.2, 20))
-        panel("#ffb070", 7, (-7, 4, -5), (0.2, 4, 5))
-        panel("#a8c8d8", 3, (2, 7, 0), (7, 0.2, 4))
-        panel("#e09060", 2, (7, 1, 2), (0.2, 1.5, 8))
+        panel("#3a2c24", 0.5, (0, -5, 0), (20, 0.2, 20))
+        panel("#ffb070", 5, (-7, 4, -5), (0.2, 4, 5))
+        panel("#a8c8e8", 2, (2, 7, 0), (7, 0.2, 4))
+        panel("#35ffe0", 1.2, (7, 1, 2), (0.2, 1.5, 8))
         generator = three.PMREMGenerator.new(renderer)
         texture = generator.fromScene(room, 0.03).texture
         generator.dispose()

@@ -193,8 +193,8 @@ class ViewModel:
     def __init__(self, surfaces):
         self.scene = three.Scene.new()
         self.camera = three.PerspectiveCamera.new(55, 1, 0.01, 10)
-        self.scene.add(three.HemisphereLight.new("#cfe3ea", "#8a5238", 1.5))
-        sun = three.DirectionalLight.new("#ffc48a", 3.2)
+        self.scene.add(three.HemisphereLight.new("#9dbdd4", "#3a2a20", 1.1))
+        sun = three.DirectionalLight.new("#b9d2f2", 2.1)
         sun.position.set(-2, 3, 1.5)
         self.scene.add(sun)
 
