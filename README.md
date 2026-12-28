@@ -2,6 +2,8 @@
 
 A wave-survival first-person shooter that runs in the browser and is written in Python.
 
+**[Play it in your browser](https://spudzstack.github.io/dustfall/)** (keyboard and mouse needed)
+
 The Python code runs client-side through [PyScript](https://pyscript.net) (CPython compiled to
 WebAssembly). [Three.js](https://threejs.org) does the 3D drawing and is called from Python.
 There is no game server and no build step.
@@ -53,8 +55,8 @@ python3 -m unittest discover -s tests
 
 ## Deploy
 
-The project is a static site. On GitHub Pages, choose **Deploy from a branch** and serve the
-repository root.
+The project is a static site. GitHub Pages serves the root of `main`, so every push to `main`
+updates the live game.
 
 ## License
 
