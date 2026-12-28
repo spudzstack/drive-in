@@ -55,3 +55,7 @@ python3 -m unittest discover -s tests
 
 The project is a static site. On GitHub Pages, choose **Deploy from a branch** and serve the
 repository root.
+
+## License
+
+[MIT](LICENSE)
