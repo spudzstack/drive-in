@@ -1,0 +1,161 @@
+import time
+import unittest
+from math import atan2, hypot, inf, pi
+
+from dustfall import arena, config as cfg
+from dustfall.navigation import FlowField
+from dustfall.physics import make_box, move_body, overlaps, ray_box, ray_sphere, resolve_circle
+from dustfall.simulation import Controls, World
+
+DT = 1 / 60
+
+
+def aim_at(world, point):
+    p = world.player
+    ex, ey, ez = p.eye
+    dx, dy, dz = point[0] - ex, point[1] - ey, point[2] - ez
+    p.yaw = atan2(-dx, -dz)
+    p.pitch = atan2(dy, hypot(dx, dz))
+
+
+def quiet_world():
+    """A world in which no waves start."""
+    world = World(seed=1)
+    world.break_timer = inf
+    return world
+
+
+class PhysicsTests(unittest.TestCase):
+    def test_walls_stop_movement_but_allow_sliding(self):
+        wall = make_box(0, -2, 10, 1, 3)
+        pos, vel = [0, 0, 0], [3, 0, -6]
+        for _ in range(60):
+            vel[2] = -6
+            move_body(pos, vel, 0.35, 1.75, [wall], DT)
+        self.assertAlmostEqual(pos[2], -1.15)
+        self.assertAlmostEqual(pos[0], 3)
+
+    def test_lands_on_top_of_a_box(self):
+        pos, vel, grounded = [0, 3, 0], [0, 0, 0], False
+        for _ in range(120):
+            vel[1] -= 22 * DT
+            grounded = move_body(pos, vel, 0.35, 1.75, [make_box(0, 0, 2, 2, 1.1)], DT)
+        self.assertTrue(grounded)
+        self.assertAlmostEqual(pos[1], 1.1)
+
+    def test_rays(self):
+        box = make_box(0, -5, 2, 2, 2)
+        self.assertAlmostEqual(ray_box((0, 1, 0), (0, 0, -1), box), 4)
+        self.assertEqual(ray_box((0, 1, 0), (0, 0, 1), box), inf)
+        self.assertAlmostEqual(ray_sphere((0, 0, 0), (0, 0, -1), (0, 0, -5), 1), 4)
+        self.assertEqual(ray_sphere((0, 0, 0), (0, 0, 1), (0, 0, -5), 1), inf)
+
+    def test_circle_is_pushed_out_even_from_the_centre(self):
+        for start in ([0.9, 0, 0], [0, 0, 0]):
+            resolve_circle(start, 0.5, [make_box(0, 0, 2, 2, 2)])
+            self.assertGreaterEqual(max(abs(start[0]), abs(start[2])), 1.5 - 1e-6)
+
+
+class ArenaTests(unittest.TestCase):
+    def test_every_spawn_can_reach_the_player(self):
+        nav = FlowField(arena.HALF, arena.COLLIDERS)
+        nav.update(*arena.PLAYER_START)
+        for x, z in arena.SPAWNS:
+            self.assertGreater(nav.dist[nav.cell(x, z)], 0)
+
+    def test_nothing_starts_inside_a_box(self):
+        for x, z in [arena.PLAYER_START, *arena.SPAWNS]:
+            for box in arena.COLLIDERS:
+                self.assertFalse(overlaps([x, 0, z], 1.6, 1.75, box), (x, z))
+
+    def test_crates_are_climbable_and_containers_are_not(self):
+        peak = cfg.JUMP_SPEED ** 2 / (2 * cfg.GRAVITY)
+        self.assertGreater(peak, 1.15)
+        self.assertLess(1.1 + peak, 2.7)
+
+
+class WeaponTests(unittest.TestCase):
+    def test_headshot_hurts_more_and_kill_scores(self):
+        body, head = quiet_world(), quiet_world()
+        for world, height in ((body, 0.8), (head, 1.55)):
+            enemy = world.spawn("scout", at=(0, 15))
+            aim_at(world, (0, height, 15))
+            world.player.yaw = pi
+            world._fire(world.weapon)
+            world.health_left = enemy.health
+        self.assertEqual(body.health_left, 60 - 26)
+        self.assertEqual(head.health_left, 60 - 52)
+        head._fire(head.weapon)
+        self.assertEqual((head.kills, head.score, head.enemies), (1, 150, []))
+
+    def test_cover_blocks_shots(self):
+        world = quiet_world()
+        world.player.pos[:] = [0, 0, 0]
+        enemy = world.spawn("scout", at=(0, -10))  # Behind the centre container
+        world._fire(world.weapon)
+        self.assertEqual(enemy.health, 60)
+
+    def test_reload_moves_rounds_from_reserve(self):
+        world = quiet_world()
+        world.select(1)
+        world.weapon.ammo, world.weapon.reserve = 10, 12
+        world.reload()
+        for _ in range(int(2 / DT)):
+            world.step(DT, Controls())
+        self.assertEqual((world.weapon.ammo, world.weapon.reserve), (22, 0))
+
+    def test_only_automatic_weapons_repeat_while_held(self):
+        for slot, expected in ((0, 1), (1, 5)):
+            world = quiet_world()
+            world.select(slot)
+            world.fire_timer = 0
+            full = world.weapon.ammo
+            for i in range(28):
+                world.step(DT, Controls(fire=True, fire_pressed=i == 0))
+            used = full - world.weapon.ammo
+            self.assertTrue(used == 1 if slot == 0 else used >= expected - 1, used)
+
+
+class CombatTests(unittest.TestCase):
+    def test_damage_direction(self):
+        world = quiet_world()  # Facing -z
+        x, _, z = world.player.pos
+        for offset, angle in (((0, -5), 0), ((5, 0), pi / 2), ((-5, 0), -pi / 2)):
+            world.damage_player(1, (x + offset[0], 0, z + offset[1]))
+            self.assertAlmostEqual(world.events[-1][1], angle)
+
+    def test_idle_player_is_eventually_killed(self):
+        world = World(seed=3)
+        for _ in range(int(180 / DT)):
+            world.step(DT, Controls())
+            if world.over:
+                break
+        self.assertTrue(world.over)
+        self.assertEqual(world.events[-1], ("game_over",))
+
+    def test_bot_survives_waves_and_world_stays_valid(self):
+        """An invulnerable aimbot plays 8 waves. Nothing may get stuck or leave the map."""
+        world = World(seed=7)
+        started = time.perf_counter()
+        ticks = 0
+        while world.wave < 8 and ticks < 900 / DT:
+            ticks += 1
+            p = world.player
+            p.health = cfg.PLAYER_HEALTH
+            controls = Controls()
+            seen = [e for e in world.enemies if e.sees_player]
+            if seen:
+                target = min(seen, key=lambda e: hypot(e.pos[0] - p.pos[0], e.pos[2] - p.pos[2]))
+                aim_at(world, (target.pos[0], 0.8 * target.spec.scale, target.pos[2]))
+                controls = Controls(right=1 if ticks % 240 < 120 else -1, fire=True, fire_pressed=True)
+            world.step(DT, controls)
+            for e in world.enemies:
+                self.assertLess(max(abs(e.pos[0]), abs(e.pos[2])), arena.HALF)
+            self.assertLess(max(abs(p.pos[0]), abs(p.pos[2])), arena.HALF)
+        self.assertEqual(world.wave, 8)
+        ms = (time.perf_counter() - started) / ticks * 1000
+        print(f"\n  bot: {ticks * DT:.0f}s played, {world.kills} kills, {ms:.3f} ms per tick")
+
+
+if __name__ == "__main__":
+    unittest.main()

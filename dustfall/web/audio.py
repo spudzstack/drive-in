@@ -1,0 +1,101 @@
+"""Every sound is synthesised, so the game ships no audio files."""
+
+import random
+from array import array
+
+from .interop import window
+
+
+class Audio:
+    def __init__(self, volume):
+        self.volume = volume
+        self.ctx = None
+
+    def unlock(self):
+        """Browsers only allow sound after a click, so call this from one."""
+        if self.ctx is None:
+            self.ctx = window.AudioContext.new()
+            self.master = self.ctx.createGain()
+            self.master.connect(self.ctx.destination)
+            length = 22050
+            self.noise_buffer = self.ctx.createBuffer(1, length, length)
+            samples = array("f", (random.uniform(-1, 1) for _ in range(length)))
+            self.noise_buffer.getChannelData(0).assign(samples)
+            self.set_volume(self.volume)
+        self.ctx.resume()
+
+    def set_volume(self, volume):
+        self.volume = volume
+        if self.ctx:
+            self.master.gain.value = volume
+
+    def _envelope(self, gain, duration):
+        node = self.ctx.createGain()
+        now = self.ctx.currentTime
+        node.gain.setValueAtTime(gain, now)
+        node.gain.exponentialRampToValueAtTime(0.001, now + duration)
+        node.connect(self.master)
+        return node
+
+    def _noise(self, duration, gain, cutoff):
+        if not self.ctx:
+            return
+        now = self.ctx.currentTime
+        source = self.ctx.createBufferSource()
+        source.buffer = self.noise_buffer
+        low_pass = self.ctx.createBiquadFilter()
+        low_pass.type = "lowpass"
+        low_pass.frequency.setValueAtTime(cutoff, now)
+        low_pass.frequency.exponentialRampToValueAtTime(cutoff * 0.2, now + duration)
+        source.connect(low_pass)
+        low_pass.connect(self._envelope(gain, duration))
+        source.start(0, random.random() * 0.4, duration)
+
+    def _tone(self, start, end, duration, gain, shape="square"):
+        if not self.ctx:
+            return
+        now = self.ctx.currentTime
+        osc = self.ctx.createOscillator()
+        osc.type = shape
+        osc.frequency.setValueAtTime(start, now)
+        osc.frequency.exponentialRampToValueAtTime(end, now + duration)
+        osc.connect(self._envelope(gain, duration))
+        osc.start()
+        osc.stop(now + duration)
+
+    def shot(self, weapon):
+        noise, tone = {
+            "pistol": ((0.17, 0.5, 3200), (260, 70, 0.11, 0.35)),
+            "rifle": ((0.13, 0.5, 4200), (190, 60, 0.09, 0.3)),
+            "shotgun": ((0.4, 0.9, 2600), (120, 35, 0.25, 0.6)),
+        }[weapon]
+        self._noise(*noise)
+        self._tone(*tone, "sine")
+
+    def hit(self, head):
+        self._tone(1500 if head else 900, 1900 if head else 800, 0.06, 0.16, "triangle")
+
+    def explode(self):
+        self._noise(0.45, 0.6, 1200)
+        self._tone(160, 30, 0.35, 0.35, "sawtooth")
+
+    def empty(self):
+        self._tone(900, 700, 0.04, 0.1)
+
+    def reload(self):
+        self._tone(420, 300, 0.06, 0.12)
+
+    def reloaded(self):
+        self._tone(300, 620, 0.08, 0.14)
+
+    def enemy_shot(self):
+        self._tone(620, 180, 0.18, 0.1, "sawtooth")
+
+    def hurt(self):
+        self._tone(170, 70, 0.2, 0.4, "sawtooth")
+
+    def pickup(self):
+        self._tone(520, 1040, 0.14, 0.2, "triangle")
+
+    def wave(self):
+        self._tone(220, 440, 0.5, 0.25, "triangle")

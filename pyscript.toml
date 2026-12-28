@@ -1,0 +1,21 @@
+name = "Dustfall"
+
+# Python files the browser loads into its virtual file system
+[files]
+"./dustfall/__init__.py" = "dustfall/__init__.py"
+"./dustfall/arena.py" = "dustfall/arena.py"
+"./dustfall/config.py" = "dustfall/config.py"
+"./dustfall/navigation.py" = "dustfall/navigation.py"
+"./dustfall/physics.py" = "dustfall/physics.py"
+"./dustfall/simulation.py" = "dustfall/simulation.py"
+"./dustfall/web/__init__.py" = "dustfall/web/__init__.py"
+"./dustfall/web/app.py" = "dustfall/web/app.py"
+"./dustfall/web/audio.py" = "dustfall/web/audio.py"
+"./dustfall/web/effects.py" = "dustfall/web/effects.py"
+"./dustfall/web/hud.py" = "dustfall/web/hud.py"
+"./dustfall/web/interop.py" = "dustfall/web/interop.py"
+"./dustfall/web/models.py" = "dustfall/web/models.py"
+"./dustfall/web/scenery.py" = "dustfall/web/scenery.py"
+
+[js_modules.main]
+"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js" = "three"
