@@ -228,6 +228,13 @@ class UsherTests(unittest.TestCase):
         self.assertTrue(world.over)
 
 
+def boss_world_or_none(wave):
+    world = World(seed=5)
+    world.wave, world.break_timer = wave - 1, DT / 2
+    world.step(DT, Controls())
+    return world.boss
+
+
 def giant_world(seed=5):
     world = boss_world(seed, cfg.BOSS_EVERY * 2)
     world.boss.summon_timer = inf
@@ -250,6 +257,15 @@ class ProjectionistTests(unittest.TestCase):
         world._damage_enemy(enemy, world.boss.damage(part, 19), False)
         return part, before - world.boss.enemy.health
 
+    def test_boss_schedule(self):
+        found = {}
+        for wave in range(1, 21):
+            boss = boss_world_or_none(wave)
+            if boss:
+                found[wave] = (boss.enemy.kind, boss.max_health / boss.enemy.spec.health)
+        self.assertEqual(found, {5: ("usher", 1), 10: ("projectionist", 1),
+                                 15: ("usher", 1.5), 20: ("projectionist", 1.5)})
+
     def test_he_takes_turns_with_the_usher(self):
         world = boss_world(wave=cfg.BOSS_EVERY * 2)
         self.assertEqual(world.boss.enemy.kind, "projectionist")
@@ -271,9 +287,10 @@ class ProjectionistTests(unittest.TestCase):
         """Fires the real gun, as the rules above only cover part of the way there."""
         rifle = cfg.WEAPONS["rifle"].damage
         armour = cfg.PROJECTIONIST_ARMOUR
+        giant = cfg.BOSS_EVERY * 2
         for wave, state, spot, expected in (
-            (20, "advance", "head", rifle * armour["head"]), (20, "open", LAMP, rifle * armour["lamp"]),
-            (20, "advance", ARMS["blade"][0], rifle), (10, "stalk", "head", rifle * cfg.HEADSHOT),
+            (giant, "advance", "head", rifle * armour["head"]), (giant, "open", LAMP, rifle * armour["lamp"]),
+            (giant, "advance", ARMS["blade"][0], rifle), (cfg.BOSS_EVERY, "stalk", "head", rifle * cfg.HEADSHOT),
         ):
             world = boss_world(wave=wave)
             boss = world.boss

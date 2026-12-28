@@ -44,8 +44,8 @@ health or ammo.
 | Runner | Wave 2 | Faster than you can walk. Sprint, or shoot it early. |
 | Spitter | Wave 3 | Spits acid from range. Use cover. |
 | Brute | Wave 4 | Takes a lot of shots and hits very hard. |
-| **The Usher** | Wave 10, then every 20 | A boss who breaks the lamps and stalks you in the dark. |
-| **The Projectionist** | Wave 20, then every 20 | A four-armed giant with a projector lamp in his chest. |
+| **The Usher** | Wave 5, then every 10 | A boss who breaks the lamps and stalks you in the dark. |
+| **The Projectionist** | Wave 10, then every 10 | A four-armed giant with a projector lamp in his chest. |
 
 The Usher rushes you, strikes and hides again. Listen for him: his footsteps and whispers come
 from wherever he is. Your flashlight slows him, and he flees if you
@@ -58,7 +58,7 @@ blades and one with the fist. After that he burns you with a beam from the lamp:
 container, or circle him up close. When he is badly hurt he puts out every light.
 
 Beat a boss to win, then stop or keep going: each returns tougher every time.
-Add `?wave=10` or `?wave=20` to the address to practise a fight. Practice runs don't count as a best score.
+Add `?wave=5` or `?wave=10` to the address to practise a fight. Practice runs don't count as a best score.
 
 ## Code
 

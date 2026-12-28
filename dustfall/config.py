@@ -69,7 +69,7 @@ MAX_ALIVE = 14
 WAVE_BREAK = 4.0
 PICKUP_LIFETIME = 25.0
 
-BOSS_EVERY = 10  # waves
+BOSS_EVERY = 5  # waves
 BOSSES = ("usher", "projectionist")  # They take turns
 BOSS_GROWTH = 0.5  # extra health each time one returns
 FLASHLIGHT_RANGE = 24.0
