@@ -78,7 +78,7 @@ class WeaponTests(unittest.TestCase):
     def test_headshot_hurts_more_and_kill_scores(self):
         body, head = quiet_world(), quiet_world()
         for world, height in ((body, 0.8), (head, 1.6)):
-            enemy = world.spawn("scout", at=(0, 15))
+            enemy = world.spawn("walker", at=(0, 15))
             aim_at(world, (0, height, 15))
             world.player.yaw = pi
             world._fire(world.weapon)
@@ -91,7 +91,7 @@ class WeaponTests(unittest.TestCase):
     def test_cover_blocks_shots(self):
         world = quiet_world()
         world.player.pos[:] = [0, 0, 0]
-        enemy = world.spawn("scout", at=(0, -10))  # Behind the centre container
+        enemy = world.spawn("walker", at=(0, -10))  # Behind the centre container
         world._fire(world.weapon)
         self.assertEqual(enemy.health, 60)
 
@@ -149,6 +149,31 @@ class CombatTests(unittest.TestCase):
         for offset, angle in (((0, -5), 0), ((5, 0), pi / 2), ((-5, 0), -pi / 2)):
             world.damage_player(1, (x + offset[0], 0, z + offset[1]))
             self.assertAlmostEqual(world.events[-1][1], angle)
+
+    def test_claws_give_a_warning_and_can_be_dodged(self):
+        for dodge in (False, True):
+            world = quiet_world()
+            x, _, z = world.player.pos
+            enemy = world.spawn("walker", at=(x, z - 1.3))
+            enemy.cooldown = 0
+            while not enemy.windup:
+                world.step(DT, Controls())
+            self.assertEqual(world.player.health, cfg.PLAYER_HEALTH)
+            if dodge:
+                world.player.pos[2] += 4
+            for _ in range(int(0.5 / DT)):
+                world.step(DT, Controls())
+            self.assertEqual(world.player.health < cfg.PLAYER_HEALTH, not dodge)
+
+    def test_zombies_do_nothing_until_they_have_climbed_out(self):
+        world = quiet_world()
+        enemy = world.spawn("runner", at=(0, 20))
+        for _ in range(int(cfg.RISE_TIME / DT) - 2):
+            world.step(DT, Controls())
+        self.assertEqual(enemy.pos, [0, 0, 20])
+        for _ in range(30):
+            world.step(DT, Controls())
+        self.assertLess(enemy.pos[2], 19)
 
     def test_idle_player_is_eventually_killed(self):
         world = World(seed=3)

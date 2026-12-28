@@ -1,24 +1,28 @@
-"""Everything that can appear in the arena: soldiers, bullets and pickups."""
+"""Everything that can appear in the arena: zombies, acid and pickups."""
+
+import random
 
 from .builder import Builder, Surfaces
 from .interop import js, mesh, three
-from .soldiers import OUTFITS, SoldierView, prototype
+from .zombies import ACID, LOOKS, ZombieView, prototype
 
 
 class Models:
     def __init__(self, renderer):
         self.surfaces = Surfaces(renderer)
-        self.soldiers = {kind: prototype(kind, self.surfaces) for kind in OUTFITS}
+        self.zombies = {
+            kind: [prototype(kind, look, self.surfaces) for look in looks] for kind, looks in LOOKS.items()
+        }
         self.pickups = {"health": self._medkit(), "ammo": self._ammo_can()}
-        self.bullet_shape = three.BoxGeometry.new(0.035, 0.035, 0.9)
-        self.bullet_material = three.MeshBasicMaterial.new(js(color="#ffb45a"))
+        self.acid_shape = three.SphereGeometry.new(0.1, 10, 8)
+        self.acid_material = three.MeshBasicMaterial.new(js(color=ACID))
 
     def enemy(self, kind):
-        return SoldierView(self.soldiers[kind])
+        return ZombieView(random.choice(self.zombies[kind]))
 
     def bolt(self, bolt):
-        """A glowing tracer round, lined up with its flight path."""
-        m = mesh(self.bullet_shape, self.bullet_material, bolt.pos)
+        """A glob of acid, stretched along its flight path."""
+        m = mesh(self.acid_shape, self.acid_material, bolt.pos, (1, 1, 2.2))
         m.lookAt(*(p + d for p, d in zip(bolt.pos, bolt.direction)))
         return m
 

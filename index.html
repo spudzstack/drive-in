@@ -36,29 +36,47 @@
     </div>
   </div>
 
-  <main id="menu">
+  <main id="menu" data-mode="title">
     <div class="panel">
-      <h1 id="menu-title">Dustfall</h1>
-      <p id="menu-text">Loading Python. The first visit can take a little while.</p>
-      <div class="buttons">
-        <button id="play" disabled>Loading</button>
-        <button id="restart" class="secondary" hidden>Restart</button>
-      </div>
-      <dl>
-        <div><dt>Move</dt><dd>W A S D</dd></div>
-        <div><dt>Look</dt><dd>Mouse or arrow keys</dd></div>
-        <div><dt>Fire</dt><dd>Left click</dd></div>
-        <div><dt>Aim down sights</dt><dd>Hold right click</dd></div>
-        <div><dt>Sprint</dt><dd>Shift</dd></div>
-        <div><dt>Jump</dt><dd>Space</dd></div>
-        <div><dt>Weapons</dt><dd>1 2 3 or wheel</dd></div>
-        <div><dt>Reload</dt><dd>R</dd></div>
-      </dl>
-      <label>Mouse speed <input id="sensitivity" type="range" min="0.2" max="3" step="0.1"></label>
-      <label>Volume <input id="volume" type="range" min="0" max="1" step="0.05"></label>
+      <h1><span id="logo-text">Dustfall</span><canvas id="logo" aria-hidden="true" hidden></canvas></h1>
+      <h2 id="menu-title" hidden></h2>
+      <p id="menu-text">Loading. The first visit can take a little while.</p>
+
+      <nav id="page-main" class="items">
+        <button id="play" data-hint="Survive as many waves as you can." disabled>Loading</button>
+        <button id="restart" data-hint="Give up this run and start again from wave 1." hidden>Restart</button>
+        <button id="controls" data-hint="See which keys do what." disabled>Controls</button>
+        <button id="options" data-hint="Change mouse speed and volume." disabled>Options</button>
+        <button id="quit" data-hint="Give up this run and go back to the title screen." hidden>Main menu</button>
+      </nav>
+
+      <section id="page-controls" class="page" hidden>
+        <dl>
+          <div><dt>Move</dt><dd>W A S D</dd></div>
+          <div><dt>Look</dt><dd>Mouse or arrow keys</dd></div>
+          <div><dt>Fire</dt><dd>Left click</dd></div>
+          <div><dt>Aim down sights</dt><dd>Hold right click</dd></div>
+          <div><dt>Sprint</dt><dd>Shift</dd></div>
+          <div><dt>Jump</dt><dd>Space</dd></div>
+          <div><dt>Weapons</dt><dd>1 2 3 or wheel</dd></div>
+          <div><dt>Reload</dt><dd>R</dd></div>
+          <div><dt>Pause</dt><dd>Esc</dd></div>
+        </dl>
+        <div class="items"><button class="back">Back</button></div>
+      </section>
+
+      <section id="page-options" class="page" hidden>
+        <label>Mouse speed <input id="sensitivity" type="range" min="0.2" max="3" step="0.1"></label>
+        <label>Volume <input id="volume" type="range" min="0" max="1" step="0.05"></label>
+        <div class="items"><button class="back">Back</button></div>
+      </section>
+
+      <p id="item-hint"></p>
       <p class="touch-note">Dustfall needs a keyboard and mouse.</p>
       <noscript>Dustfall needs JavaScript enabled to load Python in the browser.</noscript>
     </div>
+    <div id="best" hidden>Best score <b id="best-score"></b></div>
+    <footer><span><kbd>Enter</kbd> Select</span> <span><kbd>↑</kbd><kbd>↓</kbd> Move</span> <span><kbd>Esc</kbd> Back</span></footer>
   </main>
 
   <script type="py" src="./main.py" config="./pyscript.toml"></script>

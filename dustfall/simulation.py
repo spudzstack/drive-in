@@ -53,6 +53,9 @@ class Enemy:
     strafe: int = 1
     sees_player: bool = False
     look_timer: float = 0
+    rising: float = cfg.RISE_TIME
+    windup: float = 0  # above 0 while a claw attack is on its way
+    pace: float = 1
 
     @property
     def spec(self):
@@ -377,7 +380,7 @@ class World:
         enemy = Enemy(
             next(self.ids), kind, [at[0], 0, at[1]], spec.health,
             cooldown=self.rng.uniform(0.6, 1.4), strafe=self.rng.choice((-1, 1)),
-            look_timer=self.rng.random() * 0.2,
+            look_timer=self.rng.random() * 0.2, pace=self.rng.uniform(0.85, 1.15),
         )
         self.enemies.append(enemy)
         self.emit("spawn", tuple(enemy.pos))
@@ -389,6 +392,10 @@ class World:
         spec, p = e.spec, self.player
         dx, dz = p.pos[0] - e.pos[0], p.pos[2] - e.pos[2]
         dist = hypot(dx, dz) or 1e-9
+        if e.rising > 0:
+            e.rising -= dt
+            e.yaw = atan2(dx, dz)
+            return
 
         e.look_timer -= dt
         if e.look_timer <= 0:  # Sight checks are the costly part, so stagger them.
@@ -414,6 +421,7 @@ class World:
 
         e.moving = move is not None
         if move:
+            speed *= e.pace * (0.4 if e.windup > 0 else 1)
             e.pos[0] += move[0] * speed * dt
             e.pos[2] += move[1] * speed * dt
         facing = (dx, dz) if e.sees_player or not move else move
@@ -421,13 +429,18 @@ class World:
         e.yaw += turn * (1 - exp(-10 * dt))
 
         e.cooldown -= dt
+        if e.windup > 0:
+            e.windup -= dt
+            if e.windup <= 0 and dist < spec.attack_range + 0.3 and p.pos[1] < 1.6:
+                self.damage_player(spec.damage, e.pos)
+            return
         if e.cooldown > 0 or not e.sees_player or dist > spec.attack_range:
             return
         if not spec.ranged:
             if p.pos[1] < 1.6:
                 e.cooldown = spec.attack_interval
+                e.windup = cfg.WINDUP_TIME
                 self.emit("melee", e.id)
-                self.damage_player(spec.damage, e.pos)
             return
         if e.burst_left <= 0:
             e.burst_left = spec.burst
@@ -436,9 +449,9 @@ class World:
         self._shoot_bolt(e)
 
     def _shoot_bolt(self, e):
-        s = e.spec.scale  # Rounds leave at rifle height, above the crates
+        s = e.spec.scale
         fx, fz = sin(e.yaw), cos(e.yaw)
-        origin = [e.pos[0] + fx * 0.5 * s, 1.4 * s, e.pos[2] + fz * 0.5 * s]
+        origin = [e.pos[0] + fx * 0.4 * s, 1.5 * s, e.pos[2] + fz * 0.5 * s]
         d, dist = direction_to(origin, self.player.chest)
         # Aim is loose on purpose: moving players should be able to dodge.
         d = self._scatter(d, 0.05)

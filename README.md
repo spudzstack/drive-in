@@ -1,6 +1,6 @@
 # Dustfall
 
-A wave-survival first-person shooter that runs in the browser and is written in Python.
+A zombie wave-survival first-person shooter that runs in the browser and is written in Python.
 
 **[Play it in your browser](https://spudzstack.github.io/dustfall/)** (keyboard and mouse needed)
 
@@ -35,8 +35,15 @@ Open http://localhost:8000. Opening `index.html` directly as a file will not wor
 
 Aiming down sights zooms in, tightens your shots and steadies recoil, but slows you down.
 If the browser can't capture the mouse, move the cursor to the left or right edge to keep turning.
-Headshots do double damage. The pistol never runs out of ammo. Fallen enemies sometimes drop
+Headshots do double damage. The pistol never runs out of ammo. Dead zombies sometimes drop
 health or ammo.
+
+| Zombie | Appears | Watch out for |
+| --- | --- | --- |
+| Walker | Wave 1 | Numbers. Back away when it raises its arms. |
+| Runner | Wave 2 | Faster than you can walk. Sprint, or shoot it early. |
+| Spitter | Wave 3 | Spits acid from range. Use cover. |
+| Brute | Wave 4 | Takes a lot of shots and hits very hard. |
 
 ## Code
 

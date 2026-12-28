@@ -165,13 +165,19 @@ def _build_props(scene):
         prop.receiveShadow = True
         scene.add(prop)
 
-    # Marked pads show where enemies come from
-    ring = three.RingGeometry.new(0.95, 1.15, 32)
-    glow = three.MeshBasicMaterial.new(js(color="#ff6a3d", transparent=True, opacity=0.4))
+    # Broken earth where zombies climb out
+    grave = three.CircleGeometry.new(1.25, 9)
+    soil = three.MeshStandardMaterial.new(js(color="#3d261a", roughness=1))
+    clod = three.DodecahedronGeometry.new(1, 0)
     for x, z in arena.SPAWNS:
-        pad = mesh(ring, glow, (x, 0.02, z))
+        pad = mesh(grave, soil, (x, 0.02, z))
         pad.rotation.x = -pi / 2
+        pad.receiveShadow = True
         scene.add(pad)
+        for i in range(7):
+            angle, size = i * 0.9 + random.random() * 0.5, random.uniform(0.1, 0.22)
+            scene.add(mesh(clod, soil, (x + cos(angle) * 1.2, size * 0.3, z + sin(angle) * 1.2),
+                           (size * 1.4, size, size)))
 
 
 def _build_horizon(scene):

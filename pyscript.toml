@@ -16,9 +16,12 @@ name = "Dustfall"
 "./dustfall/web/guns.py" = "dustfall/web/guns.py"
 "./dustfall/web/hud.py" = "dustfall/web/hud.py"
 "./dustfall/web/interop.py" = "dustfall/web/interop.py"
+"./dustfall/web/logo.py" = "dustfall/web/logo.py"
+"./dustfall/web/menu.py" = "dustfall/web/menu.py"
 "./dustfall/web/models.py" = "dustfall/web/models.py"
 "./dustfall/web/scenery.py" = "dustfall/web/scenery.py"
-"./dustfall/web/soldiers.py" = "dustfall/web/soldiers.py"
+"./dustfall/web/titlescreen.py" = "dustfall/web/titlescreen.py"
+"./dustfall/web/zombies.py" = "dustfall/web/zombies.py"
 
 [js_modules.main]
 "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js" = "three"

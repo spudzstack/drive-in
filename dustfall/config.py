@@ -42,9 +42,10 @@ WEAPONS = {
 }
 
 ENEMIES = {
-    "scout": EnemySpec("Scout", 60, 3.2, 0.45, 1.0, 100, 9, 20, 1.9, True),
-    "runner": EnemySpec("Runner", 35, 6.0, 0.4, 0.96, 75, 12, 1.7, 0.9, False),
-    "brute": EnemySpec("Brute", 280, 1.9, 0.6, 1.18, 300, 11, 24, 2.8, True, 3),
+    "walker": EnemySpec("Walker", 60, 2.4, 0.42, 1.0, 100, 14, 1.7, 1.3, False),
+    "runner": EnemySpec("Runner", 40, 6.2, 0.4, 0.96, 125, 11, 1.7, 1.0, False),
+    "spitter": EnemySpec("Spitter", 85, 2.0, 0.48, 1.02, 175, 12, 18, 2.6, True),
+    "brute": EnemySpec("Brute", 320, 2.7, 0.6, 1.22, 350, 30, 2.1, 1.8, False),
 }
 
 PLAYER_HEALTH = 100
@@ -59,17 +60,21 @@ JUMP_SPEED = 7.6
 GRAVITY = 22.0
 HEADSHOT = 2.0
 
-BOLT_SPEED = 17.0
-MAX_ALIVE = 12
+BOLT_SPEED = 13.0
+RISE_TIME = 1.2  # seconds to climb out of the ground
+WINDUP_TIME = 0.35  # warning before a claw attack lands
+MAX_ALIVE = 14
 WAVE_BREAK = 4.0
 PICKUP_LIFETIME = 25.0
 
 
 def wave_roster(wave):
     """Enemy kinds for a wave, in spawn order."""
-    roster = ["scout"] * (3 + wave)
+    roster = ["walker"] * (4 + wave * 2)
     if wave >= 2:
-        roster += ["runner"] * (wave * 2 - 1)
+        roster += ["runner"] * (wave - 1)
     if wave >= 3:
-        roster += ["brute"] * ((wave - 1) // 2)
+        roster += ["spitter"] * (wave // 2)
+    if wave >= 4:
+        roster += ["brute"] * (wave // 3)
     return roster

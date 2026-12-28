@@ -1,6 +1,6 @@
 """Builds detailed models from many small shapes, merged into very few meshes.
 
-Every part belongs to a surface family ("soft", "glove", "matte", "hard" or "glow") and has its
+Every part belongs to a surface family (a key of `Surfaces.materials`) and has its
 own colour. `Builder.build()` returns one mesh per family, so a gun made of a hundred
 parts still costs only two or three draw calls.
 """
@@ -42,6 +42,18 @@ def _paint_camo(ctx, s):
                     ctx.fill()
 
 
+def _paint_grime(ctx, s):
+    ctx.fillStyle = "#d8d4cc"
+    ctx.fillRect(0, 0, s, s)
+    for _ in range(70):
+        x, y, r = random.random() * s, random.random() * s, random.uniform(6, 34)
+        ctx.fillStyle = random.choice(("rgba(58,42,28,.16)", "rgba(20,18,16,.14)", "rgba(80,16,10,.16)"))
+        for ox in (-s, 0, s):
+            ctx.beginPath()
+            ctx.ellipse(x + ox, y, r, r * random.uniform(0.4, 1.4), random.random() * 3, 0, 2 * pi)
+            ctx.fill()
+
+
 def _paint_weave(ctx, s):
     ctx.fillStyle = "#808080"
     ctx.fillRect(0, 0, s, s)
@@ -76,6 +88,8 @@ class Surfaces:
         self.materials = {
             "soft": standard(map=_canvas_texture(512, _paint_camo, 2.4, True), bumpMap=weave,
                              bumpScale=0.6, roughness=0.95, envMapIntensity=0.35),
+            "cloth": standard(map=_canvas_texture(256, _paint_grime, 1.3, True), bumpMap=weave,
+                              bumpScale=0.8, roughness=1, envMapIntensity=0.25),
             "glove": standard(bumpMap=weave, bumpScale=1.2, roughness=1, envMapIntensity=0.25),
             "matte": standard(roughness=0.85, roughnessMap=wear, metalness=0.05,
                               envMapIntensity=0.6),
@@ -196,7 +210,7 @@ class Builder:
     def ball(self, family, color, radii, at, rot=(0, 0, 0), detail=14, cover=pi):
         """An ellipsoid. `cover` below pi leaves the bottom open, as on a helmet."""
         detail = max(6, round(detail * self.detail))
-        geometry = three.SphereGeometry.new(1, detail, max(6, detail * 2 // 3), 0, 2 * pi, 0, cover)
+        geometry = three.SphereGeometry.new(1, detail, max(4, detail * 2 // 3), 0, 2 * pi, 0, cover)
         self.add(family, color, geometry, at, rot, radii)
 
     def limb(self, family, color, a, b, ra, rb, sides=12, joints=True):
@@ -214,17 +228,6 @@ class Builder:
             self.ball(family, color, (ra, ra, ra), a, detail=sides)
             self.ball(family, color, (rb, rb, rb), b, detail=sides)
 
-    def include(self, other, at, half_turn=False):
-        """Copy in another builder's parts, optionally turned to face the other way."""
-        s = -1 if half_turn else 1
-        for family, (pos, nor, uvs, colors) in other.data.items():
-            mine = self.data.setdefault(family, tuple(array("f") for _ in range(4)))
-            for i in range(0, len(pos), 3):
-                mine[0].extend((s * pos[i] + at[0], pos[i + 1] + at[1], s * pos[i + 2] + at[2]))
-                mine[1].extend((s * nor[i], nor[i + 1], s * nor[i + 2]))
-            mine[2].extend(uvs)
-            mine[3].extend(colors)
-
     # ---- result ---------------------------------------------------------
 
     def build(self, surfaces, shadow=False):
@@ -237,6 +240,6 @@ class Builder:
                 geometry.setAttribute(name, attribute)
             m = three.Mesh.new(geometry, surfaces.materials[family])
             m.receiveShadow = shadow
-            m.castShadow = shadow and family in ("soft", "matte")  # The large shapes
+            m.castShadow = shadow and family in ("cloth", "matte")  # The large shapes
             group.add(m)
         return group

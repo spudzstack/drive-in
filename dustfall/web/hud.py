@@ -2,14 +2,13 @@
 
 from math import ceil
 
-from .interop import element, window
+from .interop import element
 
 
 class Hud:
     IDS = (
         "hud", "health", "health-bar", "ammo", "reserve", "weapon", "wave", "remaining",
         "score", "crosshair", "hitmarker", "damage", "banner", "feed", "hint", "vignette",
-        "menu", "menu-title", "menu-text", "play", "restart",
     )
 
     def __init__(self):
@@ -80,17 +79,3 @@ class Hud:
     def feed(self, text, seconds=1.3):
         self.text("feed", text)
         self.flash("feed", seconds)
-
-    def menu(self, title, text, button, restart=False):
-        self.text("menu-title", title)
-        self.text("menu-text", text)
-        self.text("play", button)
-        self.el["play"].disabled = False
-        self.el["restart"].hidden = not restart
-        self.el["menu"].hidden = False
-        self.el["play"].focus()
-
-    def hide_menu(self):
-        self.el["menu"].hidden = True
-        self.el["hud"].hidden = False
-        window.document.activeElement.blur()

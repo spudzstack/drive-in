@@ -79,6 +79,30 @@ class Audio:
         self._noise(0.3, 0.45, 500)
         self._tone(95, 35, 0.22, 0.4, "sine")
 
+    def groan(self, closeness, deep=False):
+        """A wavering, throaty moan. `closeness` runs from 0 (far) to 1."""
+        if not self.ctx:
+            return
+        now, length = self.ctx.currentTime, random.uniform(0.7, 1.4)
+        pitch = random.uniform(48, 62) if deep else random.uniform(72, 125)
+        throat = self.ctx.createBiquadFilter()
+        throat.type = "bandpass"
+        throat.Q.value = 3
+        throat.frequency.setValueAtTime(random.uniform(260, 420), now)
+        throat.frequency.linearRampToValueAtTime(random.uniform(500, 800), now + length * 0.4)
+        throat.frequency.linearRampToValueAtTime(240, now + length)
+        throat.connect(self._envelope(0.1 + 0.5 * closeness, length))
+        for detune in (1, 1.02):
+            osc = self.ctx.createOscillator()
+            osc.type = "sawtooth"
+            osc.frequency.setValueAtTime(pitch * detune, now)
+            for i in range(1, 7):
+                bend = 1 + 0.25 * (i < 4) + random.uniform(-0.1, 0.1)
+                osc.frequency.linearRampToValueAtTime(pitch * detune * bend, now + length * i / 6)
+            osc.connect(throat)
+            osc.start()
+            osc.stop(now + length)
+
     def empty(self):
         self._tone(900, 700, 0.04, 0.1)
 
@@ -89,8 +113,8 @@ class Audio:
         self._tone(300, 620, 0.08, 0.14)
 
     def enemy_shot(self):
-        self._noise(0.16, 0.22, 2200)
-        self._tone(150, 55, 0.1, 0.12, "sine")
+        self._noise(0.3, 0.25, 900)
+        self._tone(240, 90, 0.28, 0.14, "sawtooth")
 
     def hurt(self):
         self._tone(170, 70, 0.2, 0.4, "sawtooth")

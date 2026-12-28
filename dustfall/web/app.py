@@ -1,5 +1,6 @@
 """Connects the simulation to the browser: input, frame loop and events."""
 
+import random
 from math import atan, cos, degrees, hypot, radians, sin, tan
 
 from pyodide.ffi import create_proxy
@@ -12,7 +13,9 @@ from .effects import Effects
 from .hud import Hud
 from .interop import document, element, js, on, three, window
 from .guns import ViewModel
+from .menu import Menu
 from .models import Models
+from .titlescreen import TitleScreen
 
 GAME_KEYS = {"KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
              "Space", "ShiftLeft", "ShiftRight", "KeyR", "Digit1", "Digit2", "Digit3"}
@@ -21,7 +24,7 @@ FIELD_OF_VIEW = 78
 KEY_TURN_SPEED = 2.2  # radians per second with the arrow keys
 EDGE_TURN_SPEED = 3.2  # and at the edge of the window, when the mouse is not captured
 EDGE_ZONE = 0.2  # share of the window's width
-DUST, CLOTH, FIRE = (0.36, 0.2, 0.12), (0.12, 0.1, 0.07), (1, 0.6, 0.2)
+DUST, BLOOD, ACID = (0.36, 0.2, 0.12), (0.2, 0.012, 0.01), (0.3, 1, 0.05)
 MAX_BODIES = 8
 
 
@@ -66,12 +69,16 @@ class App:
         self.trigger_pulled = False
         self.aiming = False
         self.playing = False
+        self.on_title = True
+        self.groan_timer = 1.0
         self.lock_works = False  # Has mouse capture ever succeeded?
         self.pointer = 0.5  # Horizontal cursor position, 0 to 1
         self.edge_turning = False
         self.last_time = None
-        self.views = {}  # simulation id -> SoldierView or mesh
-        self.bodies = []  # Soldiers playing their death animation
+        self.views = {}  # simulation id -> ZombieView or mesh
+        self.bodies = []  # Zombies playing their death animation
+        self.title = TitleScreen(self.models.surfaces)
+        self.menu = Menu(self.play, lambda: self.play(restart=True), self.show_title)
         self.new_game()
         self._bind_input()
 
@@ -85,7 +92,8 @@ class App:
 
     def run(self):
         self.resize()
-        self.hud.menu("Dustfall", "Hold the yard. Every wave is bigger than the last.", "Start")
+        self.renderer.compile(self.scene, self.camera)  # Avoids a stutter on the first frame
+        self.show_title()
         self.frame_proxy = create_proxy(self.frame)
         window.requestAnimationFrame(self.frame_proxy)
 
@@ -103,8 +111,6 @@ class App:
         on(window, "mouseup", self.on_mouse_up)
         on(self.canvas, "contextmenu", lambda e: e.preventDefault())
         on(window, "wheel", self.on_wheel)
-        on(element("play"), "click", lambda _e: self.play())
-        on(element("restart"), "click", lambda _e: self.play(restart=True))
 
         for name, apply in (("sensitivity", self.set_sensitivity), ("volume", self.set_volume)):
             slider = element(name)
@@ -121,6 +127,7 @@ class App:
 
     def on_key_down(self, e):
         if not self.playing:
+            self.menu.on_key(e)
             return
         if e.code == "Escape":
             self.pause()
@@ -200,11 +207,19 @@ class App:
 
     # ---- state ----------------------------------------------------------
 
+    def show_title(self):
+        self.on_title = True
+        self.hud.el["hud"].hidden = True
+        self.new_game()
+        self.menu.show("Play", "They come up at dusk. Hold the yard.", best=self.best, title_scene=True)
+
     def play(self, restart=False):
         if restart or self.world.over:
             self.new_game()
         self.audio.unlock()
-        self.hud.hide_menu()
+        self.menu.hide()
+        self.hud.el["hud"].hidden = False
+        self.on_title = False
         self.playing = True
         self.edge_turning = False
         self.capture_mouse()
@@ -219,8 +234,8 @@ class App:
             self._stop()
             if document.pointerLockElement:
                 document.exitPointerLock()
-            self.hud.menu("Paused", f"Wave {self.world.wave or 1}, {self.world.score:,} points",
-                          "Resume", restart=True)
+            self.menu.show("Resume", f"Wave {self.world.wave or 1}, {self.world.score:,} points",
+                           title="Paused", best=self.best, running=True)
 
     def game_over(self):
         self._stop()
@@ -231,10 +246,9 @@ class App:
         if record:
             self.best = w.score
             save_number("best", w.score)
-        best = "A new best!" if record else f"Best: {self.best:,}."
-        plural = "enemy" if w.kills == 1 else "enemies"
-        self.hud.menu("You went down", f"Wave {w.wave}, {w.kills} {plural} down, "
-                      f"{w.score:,} points. {best}", "Play again")
+        plural = "zombie" if w.kills == 1 else "zombies"
+        self.menu.show("Play again", f"Wave {w.wave}, {w.kills} {plural} put down, {w.score:,} points."
+                       f"{' A new best!' if record else ''}", title="They got you", best=self.best)
 
     # ---- frame ----------------------------------------------------------
 
@@ -244,6 +258,7 @@ class App:
         for camera in (self.camera, self.view_model.camera):
             camera.aspect = width / height
             camera.updateProjectionMatrix()
+        self.title.resize(width / height)
 
     def controls(self):
         k = self.keys
@@ -263,19 +278,24 @@ class App:
         window.requestAnimationFrame(self.frame_proxy)
         dt = 0 if self.last_time is None else min((now - self.last_time) / 1000, 0.05)
         self.last_time = now
+        if self.on_title:
+            self.title.update(dt)
+            self.renderer.clear()
+            self.renderer.render(self.title.scene, self.title.camera)
+            return
         if self.playing:
             self.turn_without_mouse(dt)
             self.world.step(dt, self.controls())
             self.handle_events()
             self.sync(dt)
+            self.groan(dt)
             self.effects.update(dt)
             self.hud.update(self.world, dt)
         self.place_camera(dt)
         self.renderer.clear()
         self.renderer.render(self.scene, self.camera)
-        if not self.hud.el["hud"].hidden:
-            self.renderer.clearDepth()
-            self.renderer.render(self.view_model.scene, self.view_model.camera)
+        self.renderer.clearDepth()
+        self.renderer.render(self.view_model.scene, self.view_model.camera)
 
     def zoom(self):
         return 1 + (self.world.weapon.spec.zoom - 1) * self.world.sights
@@ -292,6 +312,17 @@ class App:
             self.view_model.update(dt, hypot(p.vel[0], p.vel[2]), p.grounded,
                                    self.world.reload_timer > 0, self.world.sights)
             self.muzzle_light.intensity = 25 if self.view_model.flash_time > 0 else 0
+
+    def groan(self, dt):
+        """Every so often, one of the nearer zombies moans."""
+        self.groan_timer -= dt
+        if self.groan_timer > 0 or not self.world.enemies:
+            return
+        x, _, z = self.world.player.pos
+        near = sorted((hypot(e.pos[0] - x, e.pos[2] - z), e.kind) for e in self.world.enemies)[:4]
+        distance, kind = random.choice(near)
+        self.audio.groan(max(0, 1 - distance / 25), deep=kind == "brute")
+        self.groan_timer = random.uniform(0.7, 2.6)
 
     def sync(self, dt):
         """Create, move and remove meshes to match the simulation."""
@@ -348,7 +379,7 @@ class App:
         for end, hit_enemy in impacts:
             self.effects.tracer(muzzle, end)
             if hit_enemy:
-                self.effects.burst(end, CLOTH, 2 if few else 5, 2)
+                self.effects.burst(end, BLOOD, 3 if few else 8, 2.5)
             else:
                 self.effects.burst(end, DUST, 2 if few else 4, 2)
 
@@ -371,19 +402,20 @@ class App:
         self.hud.feed(f"+{points} {kind.capitalize()}{' headshot' if head else ''}")
 
     def on_spawn(self, pos):
-        self.effects.burst((pos[0], 0.2, pos[2]), DUST, 10, 3)
+        self.effects.burst((pos[0], 0.2, pos[2]), DUST, 22, 4)
 
     def on_melee(self, enemy_id):
         if enemy_id in self.views:
-            self.views[enemy_id].lunge = 1
+            self.views[enemy_id].attack()
+            self.audio.groan(0.8)
 
     def on_enemy_shot(self, _id, distance, muzzle):
-        self.effects.burst(muzzle, FIRE, 3, 1.5)
+        self.effects.burst(muzzle, ACID, 5, 1.5)
         if distance < 22:
             self.audio.enemy_shot()
 
     def on_bolt_hit(self, pos):
-        self.effects.burst(pos, FIRE, 4, 2)
+        self.effects.burst(pos, ACID, 9, 2.5)
 
     def on_hurt(self, angle):
         self.audio.hurt()

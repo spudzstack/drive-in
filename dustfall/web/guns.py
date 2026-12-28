@@ -60,8 +60,7 @@ def rifle(b, action):
                               (0.122, 0.03), (-0.075, 0.03)], 0.031)
     b.profile("matte", TAN, [(0.057, -0.02), (0.112, -0.02), (0.116, -0.07), (0.126, -0.115),
                              (0.142, -0.155), (0.09, -0.172), (0.072, -0.12), (0.061, -0.07)], 0.024)
-    fine = b.detail >= 1  # Small fittings are skipped on guns carried by enemies
-    for i in range(4 if fine else 0):
+    for i in range(4):
         b.box("matte", "#6d5a41", (0.0255, 0.004, 0.044), (0, -0.075 - i * 0.02, -0.092 - i * 0.0055), (-0.18, 0, 0))
     b.profile("matte", POLYMER, [(-0.05, 0.004), (0.0, 0.004), (-0.012, -0.05), (-0.022, -0.098),
                                  (-0.068, -0.09), (-0.052, -0.04)], 0.028, bevel=0.006)
@@ -69,16 +68,16 @@ def rifle(b, action):
     b.box("matte", VOID, (0.002, 0.016, 0.055), (0.0178, 0.052, -0.045))
     b.barrel("hard", STEEL, 0.007, -0.085, -0.055, 0.046, 0.017, 8)
     b.rounded("hard", STEEL, (0.004, 0.006, 0.02), (-0.018, 0.018, 0.02), bevel=0.001)
-    for u, y in ((-0.055, 0.012), (0.03, 0.012), (0.11, 0.02)) if fine else ():
+    for u, y in ((-0.055, 0.012), (0.03, 0.012), (0.11, 0.02)):
         b.ball("hard", STEEL, (0.0172, 0.004, 0.004), (0, y, -u), detail=8)
 
     # Handguard, rail and barrel
     b.barrel("matte", TAN, 0.029, 0.13, 0.4, 0.047, sides=8)
-    for i in range(5 if fine else 0):
+    for i in range(5):
         for side in (-1, 1):
             b.rounded("matte", VOID, (0.004, 0.011, 0.034), (side * 0.0262, 0.047, -0.165 - i * 0.049), bevel=0.0015)
     b.box("hard", BLACK, (0.017, 0.008, 0.46), (0, 0.075, -0.165))
-    for i in range(38 if fine else 0):
+    for i in range(38):
         b.box("hard", "#303337", (0.021, 0.005, 0.0065), (0, 0.081, 0.058 - i * 0.012))
     b.barrel("hard", BLACK, 0.0085, 0.4, 0.53, 0.05)
     b.rounded("hard", BLACK, (0.02, 0.03, 0.022), (0, 0.055, -0.43), bevel=0.003)
