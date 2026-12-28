@@ -263,7 +263,7 @@ class ProjectionistTests(unittest.TestCase):
             boss = boss_world_or_none(wave)
             if boss:
                 found[wave] = (boss.enemy.kind, boss.max_health / boss.enemy.spec.health)
-        self.assertEqual(found, {5: ("usher", 1), 10: ("projectionist", 1),
+        self.assertEqual(found, {5: ("usher", 0.65), 10: ("projectionist", 1),
                                  15: ("usher", 1.5), 20: ("projectionist", 1.5)})
 
     def test_he_takes_turns_with_the_usher(self):

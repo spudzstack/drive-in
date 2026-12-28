@@ -72,6 +72,7 @@ PICKUP_LIFETIME = 25.0
 BOSS_EVERY = 5  # waves
 BOSSES = ("usher", "projectionist")  # They take turns
 BOSS_GROWTH = 0.5  # extra health each time one returns
+BOSS_DEBUT = {"usher": 0.65}  # share of his health the first time, as he comes so early
 FLASHLIGHT_RANGE = 24.0
 FLASHLIGHT_ANGLE = 0.3  # radians from the centre of the beam
 USHER_LIT_SPEED = 0.38  # share of his speed left in the flashlight

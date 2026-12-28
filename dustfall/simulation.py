@@ -413,7 +413,8 @@ class World:
         turn = self.wave // cfg.BOSS_EVERY - 1
         kind = cfg.BOSSES[turn % len(cfg.BOSSES)]
         enemy = self.spawn(kind, BOSSES[kind].ENTRANCE)
-        enemy.health *= 1 + cfg.BOSS_GROWTH * (turn // len(cfg.BOSSES))
+        returns = turn // len(cfg.BOSSES)
+        enemy.health *= 1 + cfg.BOSS_GROWTH * returns if returns else cfg.BOSS_DEBUT.get(kind, 1)
         self.boss = BOSSES[kind](self, enemy)
         self.emit("boss", enemy.spec.name)
 
