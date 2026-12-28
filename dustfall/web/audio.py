@@ -75,9 +75,9 @@ class Audio:
     def hit(self, head):
         self._tone(1500 if head else 900, 1900 if head else 800, 0.06, 0.16, "triangle")
 
-    def explode(self):
-        self._noise(0.45, 0.6, 1200)
-        self._tone(160, 30, 0.35, 0.35, "sawtooth")
+    def fall(self):
+        self._noise(0.3, 0.45, 500)
+        self._tone(95, 35, 0.22, 0.4, "sine")
 
     def empty(self):
         self._tone(900, 700, 0.04, 0.1)
@@ -89,7 +89,8 @@ class Audio:
         self._tone(300, 620, 0.08, 0.14)
 
     def enemy_shot(self):
-        self._tone(620, 180, 0.18, 0.1, "sawtooth")
+        self._noise(0.16, 0.22, 2200)
+        self._tone(150, 55, 0.1, 0.12, "sine")
 
     def hurt(self):
         self._tone(170, 70, 0.2, 0.4, "sawtooth")

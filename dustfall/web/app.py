@@ -11,12 +11,14 @@ from .audio import Audio
 from .effects import Effects
 from .hud import Hud
 from .interop import document, element, js, on, three, window
-from .models import Models, ViewModel
+from .guns import ViewModel
+from .models import Models
 
 GAME_KEYS = {"KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
              "Space", "ShiftLeft", "ShiftRight", "KeyR", "Digit1", "Digit2", "Digit3"}
 LOOK_SPEED = 0.0022
-SPARK, METAL, DUST, FIRE = (1, 0.75, 0.3), (0.5, 0.55, 0.6), (0.6, 0.45, 0.33), (1, 0.35, 0.12)
+DUST, CLOTH, FIRE = (0.36, 0.2, 0.12), (0.12, 0.1, 0.07), (1, 0.6, 0.2)
+MAX_BODIES = 8
 
 
 def load_number(key, default):
@@ -47,8 +49,8 @@ class App:
         self.muzzle_light = three.PointLight.new("#ffc070", 0, 12)
         self.scene.add(self.muzzle_light)
 
-        self.models = Models()
-        self.view_model = ViewModel(self.models)
+        self.models = Models(self.renderer)
+        self.view_model = ViewModel(self.models.surfaces)
         self.effects = Effects(self.scene)
         self.hud = Hud()
         self.sensitivity = load_number("sensitivity", 1.0)
@@ -61,14 +63,16 @@ class App:
         self.playing = False
         self.lock_works = False  # Has mouse capture ever succeeded?
         self.last_time = None
-        self.views = {}  # simulation id -> EnemyView or mesh
+        self.views = {}  # simulation id -> SoldierView or mesh
+        self.bodies = []  # Soldiers playing their death animation
         self.new_game()
         self._bind_input()
 
     def new_game(self):
-        for view in self.views.values():
+        for view in [*self.views.values(), *self.bodies]:
             self._remove(view)
         self.views = {}
+        self.bodies = []
         self.world = World()
         self.view_model.show(self.world.weapon.id)
 
@@ -193,8 +197,8 @@ class App:
             self.best = w.score
             save_number("best", w.score)
         best = "A new best!" if record else f"Best: {self.best:,}."
-        plural = "robot" if w.kills == 1 else "robots"
-        self.hud.menu("You went down", f"Wave {w.wave}, {w.kills} {plural} destroyed, "
+        plural = "enemy" if w.kills == 1 else "enemies"
+        self.hud.menu("You went down", f"Wave {w.wave}, {w.kills} {plural} down, "
                       f"{w.score:,} points. {best}", "Play again")
 
     # ---- frame ----------------------------------------------------------
@@ -258,7 +262,7 @@ class App:
         for bolt in w.bolts:
             alive.add(bolt.id)
             if bolt.id not in self.views:
-                self.views[bolt.id] = self.models.bolt()
+                self.views[bolt.id] = self.models.bolt(bolt)
                 self.scene.add(self.views[bolt.id])
             self.views[bolt.id].position.set(*bolt.pos)
         for item in w.pickups:
@@ -270,15 +274,14 @@ class App:
             view.position.set(item.pos[0], 0.6 + sin(item.life * 3) * 0.1, item.pos[2])
             view.rotation.y = item.life * 2
             view.visible = item.life > 5 or item.life * 6 % 1 > 0.4  # Blinks before it expires
+        for body in [b for b in self.bodies if not b.fall(dt)]:
+            self.bodies.remove(body)
+            self._remove(body)
         for gone in self.views.keys() - alive:
             self._remove(self.views.pop(gone))
 
     def _remove(self, view):
-        if hasattr(view, "root"):
-            self.scene.remove(view.root)
-            view.dispose()
-        else:
-            self.scene.remove(view)
+        self.scene.remove(getattr(view, "root", view))
 
     # ---- simulation events ----------------------------------------------
 
@@ -300,7 +303,7 @@ class App:
         for end, hit_enemy in impacts:
             self.effects.tracer(muzzle, end)
             if hit_enemy:
-                self.effects.burst(end, SPARK, 2 if few else 5)
+                self.effects.burst(end, CLOTH, 2 if few else 5, 2)
             else:
                 self.effects.burst(end, DUST, 2 if few else 4, 2)
 
@@ -309,23 +312,28 @@ class App:
         self.hud.hit(killed, head)
         view = self.views.get(enemy_id)
         if view:
-            view.flash = 0.08
+            view.hit()
 
-    def on_killed(self, _id, kind, pos, points, head):
-        self.audio.explode()
-        centre = (pos[0], 1.0, pos[2])
-        self.effects.burst(centre, METAL, 14, 5)
-        self.effects.burst(centre, FIRE, 18, 6)
+    def on_killed(self, enemy_id, kind, pos, points, head):
+        self.audio.fall()
+        self.effects.burst((pos[0], 0.1, pos[2]), DUST, 10, 2)
+        body = self.views.pop(enemy_id, None)
+        if body:
+            body.die()
+            self.bodies.append(body)
+            if len(self.bodies) > MAX_BODIES:
+                self._remove(self.bodies.pop(0))
         self.hud.feed(f"+{points} {kind.capitalize()}{' headshot' if head else ''}")
 
     def on_spawn(self, pos):
-        self.effects.burst((pos[0], 0.4, pos[2]), FIRE, 10, 4)
+        self.effects.burst((pos[0], 0.2, pos[2]), DUST, 10, 3)
 
     def on_melee(self, enemy_id):
         if enemy_id in self.views:
             self.views[enemy_id].lunge = 1
 
-    def on_enemy_shot(self, _id, distance):
+    def on_enemy_shot(self, _id, distance, muzzle):
+        self.effects.burst(muzzle, FIRE, 3, 1.5)
         if distance < 22:
             self.audio.enemy_shot()
 

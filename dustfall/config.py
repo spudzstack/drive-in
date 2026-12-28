@@ -41,8 +41,8 @@ WEAPONS = {
 
 ENEMIES = {
     "scout": EnemySpec("Scout", 60, 3.2, 0.45, 1.0, 100, 9, 20, 1.9, True),
-    "runner": EnemySpec("Runner", 35, 6.0, 0.4, 0.8, 75, 12, 1.7, 0.9, False),
-    "brute": EnemySpec("Brute", 280, 1.9, 0.6, 1.5, 300, 11, 24, 2.8, True, 3),
+    "runner": EnemySpec("Runner", 35, 6.0, 0.4, 0.96, 75, 12, 1.7, 0.9, False),
+    "brute": EnemySpec("Brute", 280, 1.9, 0.6, 1.18, 300, 11, 24, 2.8, True, 3),
 }
 
 PLAYER_HEALTH = 100

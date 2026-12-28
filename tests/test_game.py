@@ -77,7 +77,7 @@ class ArenaTests(unittest.TestCase):
 class WeaponTests(unittest.TestCase):
     def test_headshot_hurts_more_and_kill_scores(self):
         body, head = quiet_world(), quiet_world()
-        for world, height in ((body, 0.8), (head, 1.55)):
+        for world, height in ((body, 0.8), (head, 1.6)):
             enemy = world.spawn("scout", at=(0, 15))
             aim_at(world, (0, height, 15))
             world.player.yaw = pi

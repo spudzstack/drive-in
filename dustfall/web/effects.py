@@ -4,11 +4,24 @@ import random
 from array import array
 from math import sqrt
 
-from .interop import js, mesh, three, window
+from .interop import document, js, mesh, three, window
 
 MAX_SPARKS = 220
 MAX_TRACERS = 20
 HIDDEN = -100.0
+
+
+def _soft_dot():
+    canvas = document.createElement("canvas")
+    canvas.width = canvas.height = 32
+    ctx = canvas.getContext("2d")
+    fade = ctx.createRadialGradient(16, 16, 0, 16, 16, 16)
+    fade.addColorStop(0, "rgba(255,255,255,1)")
+    fade.addColorStop(0.4, "rgba(255,255,255,.8)")
+    fade.addColorStop(1, "rgba(255,255,255,0)")
+    ctx.fillStyle = fade
+    ctx.fillRect(0, 0, 32, 32)
+    return three.CanvasTexture.new(canvas)
 
 
 class Effects:
@@ -25,7 +38,8 @@ class Effects:
         geometry.setAttribute("position", self.position_attr)
         geometry.setAttribute("color", self.color_attr)
         points = three.Points.new(
-            geometry, three.PointsMaterial.new(js(size=0.11, vertexColors=True)),
+            geometry, three.PointsMaterial.new(js(
+                size=0.12, vertexColors=True, map=_soft_dot(), transparent=True, depthWrite=False)),
         )
         points.frustumCulled = False
         scene.add(points)

@@ -31,7 +31,7 @@ Open http://localhost:8000. Opening `index.html` directly as a file will not wor
 | Reload | R |
 | Pause | Esc |
 
-Headshots do double damage. The pistol never runs out of ammo. Destroyed robots sometimes drop
+Headshots do double damage. The pistol never runs out of ammo. Fallen enemies sometimes drop
 health or ammo.
 
 ## Code

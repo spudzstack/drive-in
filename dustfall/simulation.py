@@ -59,7 +59,7 @@ class Enemy:
 
     @property
     def head(self):
-        return (self.pos[0], self.pos[1] + 1.55 * self.spec.scale, self.pos[2])
+        return (self.pos[0], self.pos[1] + 1.6 * self.spec.scale, self.pos[2])
 
 
 @dataclass
@@ -275,8 +275,8 @@ class World:
         best = (None, limit, False)
         for e in self.enemies:
             s = e.spec.scale
-            head = ray_sphere(origin, d, e.head, 0.27 * s)
-            body = ray_box(origin, d, make_box(e.pos[0], e.pos[2], 0.85 * s, 0.85 * s, 1.35 * s))
+            head = ray_sphere(origin, d, e.head, 0.2 * s)
+            body = ray_box(origin, d, make_box(e.pos[0], e.pos[2], 0.62 * s, 0.62 * s, 1.4 * s))
             dist = min(head, body)
             if dist < best[1]:
                 best = (e, dist, head < inf and head <= body + 0.3)
@@ -423,14 +423,14 @@ class World:
         self._shoot_bolt(e)
 
     def _shoot_bolt(self, e):
-        s = e.spec.scale
+        s = e.spec.scale  # Rounds leave at rifle height, above the crates
         fx, fz = sin(e.yaw), cos(e.yaw)
-        origin = [e.pos[0] + fx * 0.5 * s, 1.1 * s, e.pos[2] + fz * 0.5 * s]
+        origin = [e.pos[0] + fx * 0.5 * s, 1.4 * s, e.pos[2] + fz * 0.5 * s]
         d, dist = direction_to(origin, self.player.chest)
         # Aim is loose on purpose: moving players should be able to dodge.
         d = self._scatter(d, 0.05)
         self.bolts.append(Bolt(next(self.ids), origin, d, e.spec.damage))
-        self.emit("enemy_shot", e.id, dist)
+        self.emit("enemy_shot", e.id, dist, tuple(origin))
 
     def _separate_enemies(self):
         for i, a in enumerate(self.enemies):
