@@ -18,7 +18,7 @@ def _sign(width, height, paint):
     return three.MeshBasicMaterial.new(js(map=texture))
 
 
-def _paint_marquee(ctx, w, h):
+def _paint_marquee(ctx, w, h, lines=("TONIGHT ONLY", "DUSTFALL", "THE DEAD WALK")):
     glow = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w * 0.6)
     glow.addColorStop(0, "#fff0cf")
     glow.addColorStop(1, "#c08a62")
@@ -28,11 +28,15 @@ def _paint_marquee(ctx, w, h):
     for i in range(1, 9):
         ctx.fillRect(0, i * h / 9, w, 3)
     ctx.textAlign, ctx.textBaseline = "center", "middle"
-    for text, y, size, color in (("TONIGHT ONLY", 0.17, 58, "#7a1410"), ("DUSTFALL", 0.5, 128, "#a81410"),
-                                 ("THE DEAD WALK", 0.84, 66, "#7a1410")):
+    for text, (y, size, color) in zip(lines, ((0.17, 58, "#7a1410"), (0.5, 128, "#a81410"), (0.84, 66, "#7a1410"))):
         ctx.font = f"900 {size}px 'Arial Narrow', 'Liberation Sans Narrow', Impact, sans-serif"
         ctx.fillStyle = color
         ctx.fillText(text, w / 2, h * y, w * 0.92)
+
+
+def marquee(*lines):
+    """A sign for the front of the cinema with three lines of text."""
+    return _sign(1024, 260, lambda ctx, w, h: _paint_marquee(ctx, w, h, lines))
 
 
 def _paint_tower(ctx, w, h):
@@ -115,7 +119,9 @@ def build(surfaces):
     root = b.build(surfaces)
     plane = three.PlaneGeometry
     board = _sign(1024, 260, _paint_marquee)
-    root.add(mesh(plane.new(6.9, 1.6), board, (0, 3.96, 1.12)))
+    sign = mesh(plane.new(6.9, 1.6), board, (0, 3.96, 1.12))
+    sign.name = "marquee"
+    root.add(sign)
     root.add(mesh(plane.new(1.2, 6), _sign(200, 1000, _paint_tower), (-1.9, 7.95, 0.07)))
     for i, x in enumerate((-4.85, -3.95, 3.95, 4.85)):
         root.add(mesh(plane.new(0.7, 1.05), _sign(140, 210, _paint_poster(i * 80 + 5)), (x, 1.6, -0.08)))

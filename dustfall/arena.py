@@ -3,6 +3,8 @@
 Crates (1.1 m) can be jumped on. Containers and walls cannot.
 """
 
+from math import pi
+
 from .physics import make_box
 
 HALF = 26
@@ -41,6 +43,9 @@ PERIMETER = [
 ]
 
 COLLIDERS = [make_box(*shape) for _kind, *shape in PROPS + PERIMETER]
+
+# Lamps on the perimeter wall: (x, z, direction the lamp faces)
+LAMPS = [(-14, -25.4, 0), (14, 25.4, pi), (-25.4, 12, pi / 2), (25.4, -12, -pi / 2)]
 
 PLAYER_START = (0, 10)
 SPAWNS = [

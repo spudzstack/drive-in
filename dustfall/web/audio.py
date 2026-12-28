@@ -124,3 +124,28 @@ class Audio:
 
     def wave(self):
         self._tone(220, 440, 0.5, 0.25, "triangle")
+
+    def lamp_broken(self):
+        self._noise(0.35, 0.5, 9000)
+        self._tone(2600, 700, 0.18, 0.12, "triangle")
+
+    def power_cut(self):
+        self._tone(130, 24, 1.8, 0.6, "sawtooth")
+        self._noise(0.5, 0.6, 1200)
+
+    def flicker(self):
+        self._tone(1900, 1200, 0.03, 0.12)
+
+    def screech(self):
+        for pitch in (880, 933, 1310):
+            self._tone(pitch, pitch * 0.45, 0.8, 0.13, "sawtooth")
+        self._noise(0.6, 0.3, 5000)
+
+    def boss(self):
+        """Low, sour organ notes."""
+        for pitch in (55, 65.4, 77.8, 110):
+            self._tone(pitch, pitch * 0.97, 2.8, 0.22, "sawtooth")
+
+    def victory(self):
+        for pitch in (262, 330, 392, 523):
+            self._tone(pitch, pitch * 1.002, 2.2, 0.16, "triangle")

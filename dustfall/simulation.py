@@ -14,6 +14,7 @@ from .navigation import FlowField
 from .physics import (
     can_see, direction_to, make_box, move_body, ray_box, ray_sphere, ray_world, resolve_circle,
 )
+from .usher import Usher
 
 MAX_PITCH = pi / 2 - 0.02
 
@@ -56,6 +57,7 @@ class Enemy:
     rising: float = cfg.RISE_TIME
     windup: float = 0  # above 0 while a claw attack is on its way
     pace: float = 1
+    lit: bool = False  # caught in the flashlight (only the Usher minds)
 
     @property
     def spec(self):
@@ -134,6 +136,10 @@ class World:
         self.score = 0
         self.kills = 0
         self.over = False
+        self.boss = None
+        self.lamps = [True] * len(arena.LAMPS)
+        self.power = True  # Neon and the cinema
+        self.flashlight = True
 
     @property
     def weapon(self):
@@ -156,7 +162,7 @@ class World:
         self._update_weapon(dt, controls)
         self._update_waves(dt)
         self.nav.update(self.player.pos[0], self.player.pos[2])
-        for enemy in self.enemies:
+        for enemy in list(self.enemies):  # The boss can add helpers on the way
             self._update_enemy(enemy, dt)
         self._separate_enemies()
         self._update_bolts(dt)
@@ -309,11 +315,24 @@ class World:
         points = int(enemy.spec.score * (1.5 if head else 1))
         self.score += points
         self.emit("killed", enemy.id, enemy.kind, tuple(enemy.pos), points, head)
+        if self.boss and enemy is self.boss.enemy:
+            self._beat_boss(enemy)
+            return
         roll = self.rng.random()
         if enemy.kind == "brute" or roll < 0.32:
             self._drop("ammo", enemy.pos)
         elif roll < 0.5:
             self._drop("health", enemy.pos)
+
+    def _beat_boss(self, boss):
+        """The dead drop with him, and the lights come back on."""
+        for other in self.enemies:
+            self.emit("killed", other.id, other.kind, tuple(other.pos), 0, False)
+        self.enemies, self.bolts, self.boss = [], [], None
+        self.lamps = [True] * len(self.lamps)
+        self.power = self.flashlight = True
+        self._drop("health", boss.pos)
+        self.emit("victory", self.wave)
 
     # ---- pickups --------------------------------------------------------
 
@@ -354,9 +373,12 @@ class World:
             self.break_timer -= dt
             if self.break_timer <= 0:
                 self.wave += 1
+                self.spawn_timer = 0
+                if self.wave % cfg.BOSS_EVERY == 0:
+                    self._start_boss()
+                    return
                 self.queue = cfg.wave_roster(self.wave)
                 self.rng.shuffle(self.queue)
-                self.spawn_timer = 0
                 self.emit("wave", self.wave)
             return
         if not self.remaining:
@@ -369,6 +391,16 @@ class World:
         if self.queue and self.spawn_timer <= 0 and len(self.enemies) < cfg.MAX_ALIVE:
             self.spawn_timer = max(0.35, 1.1 - self.wave * 0.07)
             self.spawn(self.queue.pop())
+
+    def _start_boss(self):
+        for w in self.weapons:  # A fair fight starts with full pockets
+            w.ammo = w.spec.magazine
+            if w.reserve is not None:
+                w.reserve = max(w.reserve, w.spec.reserve)
+        enemy = self.spawn("usher")
+        enemy.health *= 1 + cfg.BOSS_GROWTH * (self.wave // cfg.BOSS_EVERY - 1)
+        self.boss = Usher(self, enemy)
+        self.emit("boss", enemy.spec.name)
 
     def spawn(self, kind, at=None):
         if at is None:
@@ -395,6 +427,9 @@ class World:
         if e.rising > 0:
             e.rising -= dt
             e.yaw = atan2(dx, dz)
+            return
+        if self.boss and e is self.boss.enemy:
+            self.boss.update(dt)
             return
 
         e.look_timer -= dt

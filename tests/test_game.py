@@ -142,6 +142,91 @@ class WeaponTests(unittest.TestCase):
             self.assertTrue(used == 1 if slot == 0 else used >= expected - 1, used)
 
 
+def boss_world(seed=5):
+    world = World(seed=seed)
+    world.wave = cfg.BOSS_EVERY - 1
+    world.break_timer = DT / 2
+    world.step(DT, Controls())
+    world.boss.enemy.rising = 0
+    return world
+
+
+class UsherTests(unittest.TestCase):
+    def test_boss_arrives_on_his_wave_and_grows(self):
+        world = boss_world()
+        self.assertEqual([e.kind for e in world.enemies], ["usher"])
+        self.assertIn(("boss", "The Usher"), world.events)
+        later = World(seed=5)
+        later.wave, later.break_timer = cfg.BOSS_EVERY * 2 - 1, DT / 2
+        later.step(DT, Controls())
+        self.assertGreater(later.boss.max_health, world.boss.max_health)
+
+    def test_flashlight_slows_him_until_he_flees(self):
+        travelled = {}
+        for lit in (True, False):
+            world = boss_world()
+            boss = world.boss
+            boss.summon_timer = inf
+            world.player.pos[:] = [0, 0, 22]
+            boss.enemy.pos[:] = [0, 0, 11]
+            world.player.yaw = 0 if lit else pi  # Facing him, or away
+            boss.enter("hunt")
+            for _ in range(30):
+                world.step(DT, Controls())
+            travelled[lit] = boss.enemy.pos[2] - 11
+            if lit:
+                self.assertTrue(boss.enemy.lit)
+                world.player.pos[:] = [0, 0, 22]
+                for _ in range(int(cfg.USHER_DAZZLE_TIME / DT)):
+                    aim_at(world, (boss.enemy.pos[0], 1.6, boss.enemy.pos[2]))
+                    world.step(DT, Controls())
+                self.assertEqual(boss.state, "flee")
+        self.assertLess(travelled[True], travelled[False] * 0.6)
+
+    def test_he_breaks_lamps_then_cuts_the_power(self):
+        world = boss_world()
+        world.boss.summon_timer = inf
+        for _ in range(int(20 / DT)):
+            world.player.health = cfg.PLAYER_HEALTH
+            world.step(DT, Controls())
+        self.assertLess(sum(world.lamps), 3)
+        world.boss.enemy.health = world.boss.max_health * 0.3
+        world.step(DT, Controls())
+        self.assertFalse(world.power)
+        self.assertIn(("blackout",), world.events)
+
+    def test_a_careful_fighter_wins_and_the_lights_return(self):
+        """Several full fights, played by a bot that can miss."""
+        for seed in range(6):
+            world = boss_world(seed)
+            world.select(1)
+            hits_taken, seconds = 0, 0
+            while world.boss and seconds < 240:
+                seconds += DT
+                p, boss = world.player, world.boss.enemy
+                hits_taken += p.health < cfg.PLAYER_HEALTH
+                p.health = cfg.PLAYER_HEALTH
+                seen = [e for e in world.enemies if e.sees_player]
+                fire = bool(seen)
+                if seen:
+                    target = boss if boss in seen else seen[0]
+                    aim_at(world, (target.pos[0], target.spec.scale, target.pos[2]))
+                if world.weapon.ammo == 0 and world.weapon.reserve == 0:
+                    world.select(0)
+                world.step(DT, Controls(fire=fire, fire_pressed=fire and int(seconds * 60) % 14 == 0))
+                self.assertLess(max(abs(boss.pos[0]), abs(boss.pos[2])), arena.HALF)
+            self.assertIsNone(world.boss, f"seed {seed}")
+            self.assertTrue(all(world.lamps) and world.power and world.flashlight)
+            self.assertEqual(world.enemies, [])
+            print(f"\n  boss fight {seed}: {seconds:.0f}s, hit {hits_taken} times", end="")
+
+    def test_he_kills_a_player_who_does_nothing(self):
+        world = boss_world()
+        for _ in range(int(90 / DT)):
+            world.step(DT, Controls())
+        self.assertTrue(world.over)
+
+
 class CombatTests(unittest.TestCase):
     def test_damage_direction(self):
         world = quiet_world()  # Facing -z

@@ -9,6 +9,7 @@ class Hud:
     IDS = (
         "hud", "health", "health-bar", "ammo", "reserve", "weapon", "wave", "remaining",
         "score", "crosshair", "hitmarker", "damage", "banner", "feed", "hint", "vignette",
+        "boss", "boss-name", "boss-bar",
     )
 
     def __init__(self):
@@ -47,7 +48,12 @@ class Hud:
         self.text("reserve", "∞" if weapon.reserve is None else str(weapon.reserve))
         self.text("weapon", weapon.spec.name)
         self.text("wave", str(world.wave or 1))
-        self.text("remaining", f"{world.remaining} left" if world.remaining else "Get ready")
+        left = "Boss fight" if world.boss else f"{world.remaining} left" if world.remaining else "Get ready"
+        self.text("remaining", left)
+        self.style("boss", "display", "block" if world.boss else "none")
+        if world.boss:
+            self.text("boss-name", world.boss.enemy.spec.name)
+            self.style("boss-bar", "transform", f"scaleX({world.boss.share:.3f})")
         self.text("score", f"{world.score:,}")
 
         hint = ""

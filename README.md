@@ -44,6 +44,12 @@ health or ammo.
 | Runner | Wave 2 | Faster than you can walk. Sprint, or shoot it early. |
 | Spitter | Wave 3 | Spits acid from range. Use cover. |
 | Brute | Wave 4 | Takes a lot of shots and hits very hard. |
+| **The Usher** | Every 10th wave | A boss who breaks the lamps and stalks you in the dark. |
+
+The Usher rushes you, strikes and hides again. Your flashlight slows him, and he flees if you
+hold it on him for long enough. When he is badly hurt he cuts the power and your flashlight
+starts to fail. Beat him to win, then stop or keep going: he returns tougher every time.
+Add `?wave=10` to the address to practise the fight. Practice runs don't count as a best score.
 
 ## Code
 
@@ -52,6 +58,7 @@ health or ammo.
 | `dustfall/config.py` | Weapon, enemy and wave balance. Start here to tune the game. |
 | `dustfall/arena.py` | Map layout and spawn points |
 | `dustfall/simulation.py` | Game rules, with no browser code |
+| `dustfall/usher.py` | How the boss thinks |
 | `dustfall/physics.py`, `navigation.py` | Collision, ray casts and enemy pathfinding |
 | `dustfall/web/` | Drawing, sound, HUD and input |
 | `pyscript.toml` | Python files and libraries the browser loads. Add new modules here. |

@@ -16,6 +16,8 @@ HIP = 0.95
 THIGH = 0.43
 SHOULDER = 0.455
 BONE = "#cbbf9c"
+BRASS = "#c9973f"
+STEEL = "#6b7076"
 WOUND = "#4a0d0a"
 DARK = "#120d0b"
 EYES = "#ffa62b"
@@ -47,6 +49,7 @@ LOOKS = {
     ],
     "spitter": [Look("#7c9a55", "#5b5a44", "#3a3a30", hair=None, bulk=1.08, sleeves=False)],
     "brute": [Look("#6d7466", "#2f2d2c", "#33302b", hair=None, bulk=1.3, sleeves=False, ribs=True)],
+    "usher": [Look("#8d8c7c", "#6d1218", "#17161b", hair=None, bulk=0.88)],
 }
 
 
@@ -144,6 +147,61 @@ def _arm(detail, o, side, kind):
     return b
 
 
+def _uniform(b):
+    """What is left of the Usher's jacket, and what was done to him."""
+    for side in (-1, 1):
+        for i in range(4):  # Two rows of brass buttons
+            b.ball("hard", BRASS, (0.014, 0.014, 0.009), (side * (0.05 + i * 0.007), 0.13 + i * 0.075, 0.108 + i * 0.004), detail=9)
+        b.rounded("cloth", "#8a1a20", (0.15, 0.03, 0.15), (side * 0.19, 0.525, -0.02), (0, 0, -side * 0.25), 0.012)
+        for i in range(6):  # Gold fringe on the shoulders
+            z = -0.085 + i * 0.026
+            b.limb("hard", BRASS, (side * 0.262, 0.505, z), (side * 0.272, 0.455, z), 0.007, 0.005, 5)
+        b.limb("hard", STEEL, (side * 0.13, 0.5, -0.05), (side * 0.2, 0.66, -0.14), 0.015, 0.015, 8)  # Bolts
+        b.limb("hard", "#3f4348", (side * 0.2, 0.66, -0.14), (side * 0.212, 0.69, -0.155), 0.03, 0.03, 6)
+    b.ball("matte", WOUND, (0.05, 0.1, 0.03), (0, 0.26, 0.098))
+    b.limb("glow", "#b9a4ff", (0, 0.2, 0.13), (0, 0.32, 0.135), 0.017, 0.017, 9)  # The tube that keeps him going
+    for y in (0.185, 0.335):
+        b.limb("hard", STEEL, (-0.1, y, 0.105), (0.1, y, 0.105), 0.012, 0.012, 7)
+    # Pillbox hat with a strap, and a clamp holding the jaw on
+    b.limb("cloth", "#6d1218", (0.01, 0.745, 0.03), (0.02, 0.825, 0.02), 0.086, 0.08, 18, joints=False)
+    b.ball("cloth", "#6d1218", (0.08, 0.012, 0.08), (0.02, 0.825, 0.02), (-0.12, 0, -0.12))
+    b.limb("hard", BRASS, (0.01, 0.76, 0.03), (0.012, 0.775, 0.029), 0.0865, 0.0865, 18, joints=False)
+    b.ball("hard", BRASS, (0.012, 0.012, 0.012), (0.021, 0.842, 0.02), detail=8)
+    for side in (-1, 1):
+        b.limb("matte", DARK, (side * 0.085, 0.75, 0.04), (side * 0.052, 0.565, 0.085), 0.006, 0.006, 6)
+        b.limb("hard", STEEL, (side * 0.092, 0.64, 0.05), (side * 0.045, 0.595, 0.13), 0.009, 0.009, 6)
+        b.limb("hard", STEEL, (side * 0.085, 0.645, 0.05), (side * 0.13, 0.65, 0.05), 0.012, 0.012, 6)
+
+
+def _hook_arm(detail, o, side):
+    """An arm with one joint too many, ending in a hook."""
+    b = Builder(detail)
+    elbow, wrist = (side * 0.17, -0.3, 0.12), (side * 0.12, -0.24, 0.56)
+    hand = (side * 0.03, -0.42, 0.88)
+    b.limb("cloth", o.shirt, (0, 0, 0), elbow, 0.06, 0.046)
+    cuff = tuple(e + (w - e) * 0.3 for e, w in zip(elbow, wrist))
+    b.limb("cloth", o.shirt, elbow, cuff, 0.047, 0.052)
+    b.limb("matte", o.skin, elbow, wrist, 0.036, 0.031)
+    b.limb("matte", o.skin, wrist, hand, 0.031, 0.024)
+    b.limb("matte", BONE, wrist, (wrist[0] + side * 0.03, wrist[1] + 0.1, wrist[2] - 0.03), 0.016, 0.006, 6)
+    for joint, r in ((cuff, 0.054), (wrist, 0.041)):  # Straps, bolted through
+        b.ball("hard", STEEL, (r, r * 0.7, r), joint, detail=10)
+        b.limb("hard", "#3f4348", (joint[0] - 0.07, joint[1], joint[2]), (joint[0] + 0.07, joint[1], joint[2]), 0.01, 0.01, 6)
+    for i in range(6):  # Stitches
+        t = 0.45 + i * 0.09
+        x, y, z = (e + (w - e) * t for e, w in zip(elbow, wrist))
+        b.limb("matte", DARK, (x - 0.018, y + 0.034, z), (x + 0.018, y + 0.034, z + 0.008), 0.004, 0.004, 5)
+    hx, hy, hz = hand
+    b.ball("matte", WOUND, (0.034, 0.034, 0.045), hand, detail=10)
+    points = [(hx, hy, hz)]
+    for i in range(9):  # The hook curls down and back
+        a = -0.5 + i * 0.42
+        points.append((hx, hy - 0.12 + cos(a) * 0.12, hz + 0.12 + sin(a) * 0.12))
+    for i, (p, q) in enumerate(zip(points, points[1:])):
+        b.limb("hard", "#9aa0a6", p, q, 0.018 - i * 0.0016, 0.0165 - i * 0.0016, 7)
+    return b
+
+
 def _leg(detail, o, side):
     thigh, shin = Builder(detail), Builder(detail)
     thigh.limb("cloth", o.trousers, (0, 0.02, 0), (0, -THIGH, 0), 0.09, 0.06)
@@ -167,12 +225,15 @@ def prototype(kind, look, surfaces, detail=DETAIL):
     body = Builder(detail)
     _torso(body, kind, look)
     _head(body, kind, look)
+    if kind == "usher":
+        _uniform(body)
     upper = body.build(surfaces, shadow=True)
     upper.name = "upper"
     upper.position.y = HIP
     root.add(upper)
     for side, tag in ((-1, "r"), (1, "l")):
-        arm = _arm(detail, look, side, kind).build(surfaces, shadow=True)
+        make = _hook_arm(detail, look, side) if kind == "usher" else _arm(detail, look, side, kind)
+        arm = make.build(surfaces, shadow=True)
         arm.name = f"arm_{tag}"
         arm.position.set(side * 0.205, SHOULDER, 0)
         upper.add(arm)
@@ -208,6 +269,7 @@ class ZombieView:
         self.gait = 0  # 0 standing, 1 in full stride
         self.flinch = 0
         self.swing = 0
+        self.shield = 0  # The Usher covers his eyes from the light
         self.fallen = 0
         self.fall_direction = -1
 
@@ -224,6 +286,7 @@ class ZombieView:
         self.stride += dt * (2.6 + speed * 1.5) * enemy.pace
         self.flinch *= exp(-9 * dt)
         self.swing = max(0, self.swing - dt / (WINDUP_TIME * 1.8))
+        self.shield += (enemy.lit - self.shield) * (1 - exp(-10 * dt))
         self.pose(dt, self.gait * (0.3 + speed * 0.08), fast)
         depth = max(0, enemy.rising) / RISE_TIME
         self.root.position.set(enemy.pos[0], self.root.position.y - 2.1 * depth * enemy.spec.scale, enemy.pos[2])
@@ -247,7 +310,9 @@ class ZombieView:
         slash = slash * min(1, self.swing * 5) if self.swing else 0
         for i, arm in enumerate(self.arms):
             wave = sin(self.time * (2.1 + fast * 5) + i * 2.4)
-            arm.rotation.set(slash + wave * 0.13 - self.flinch * 0.4, wave * 0.07, 0)
+            cover = self.shield * (0 if self.swing else 1)
+            arm.rotation.set(slash + wave * 0.13 - self.flinch * 0.4 - cover * 0.95,
+                             wave * 0.07 + cover * (0.35 if i == 0 else -0.35), 0)
         sway = sin(self.stride) * self.gait * (1 - fast * 0.6)
         self.upper.rotation.set(
             0.13 + fast * 0.2 * self.gait - self.flinch * 0.35 + max(0, slash) * 0.3 + sin(self.time * 1.7) * 0.03,

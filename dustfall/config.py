@@ -46,6 +46,7 @@ ENEMIES = {
     "runner": EnemySpec("Runner", 40, 6.2, 0.4, 0.96, 125, 11, 1.7, 1.0, False),
     "spitter": EnemySpec("Spitter", 85, 2.0, 0.48, 1.02, 175, 12, 18, 2.6, True),
     "brute": EnemySpec("Brute", 320, 2.7, 0.6, 1.22, 350, 30, 2.1, 1.8, False),
+    "usher": EnemySpec("The Usher", 2800, 7.4, 0.5, 1.36, 5000, 26, 2.7, 1.5, False),
 }
 
 PLAYER_HEALTH = 100
@@ -66,6 +67,18 @@ WINDUP_TIME = 0.35  # warning before a claw attack lands
 MAX_ALIVE = 14
 WAVE_BREAK = 4.0
 PICKUP_LIFETIME = 25.0
+
+BOSS_EVERY = 10  # waves
+BOSS_GROWTH = 0.5  # extra health each time he returns
+FLASHLIGHT_RANGE = 24.0
+FLASHLIGHT_ANGLE = 0.3  # radians from the centre of the beam
+USHER_LIT_SPEED = 0.38  # share of his speed left in the flashlight
+USHER_DAZZLE_TIME = 2.4  # seconds of light he can take before fleeing
+USHER_FLEE_SPEED = 11.0
+USHER_WINDUP = 0.45
+USHER_BLACKOUT_AT = 0.4  # share of his health
+USHER_SUMMON_TIME = 11.0
+USHER_MAX_HELPERS = 4
 
 
 def wave_roster(wave):

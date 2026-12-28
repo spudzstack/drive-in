@@ -5,6 +5,7 @@ from math import atan, cos, degrees, hypot, radians, sin, tan
 
 from pyodide.ffi import create_proxy
 
+from .. import arena
 from ..config import EYE_HEIGHT
 from ..simulation import Controls, World
 from . import cinema, scenery
@@ -25,7 +26,10 @@ KEY_TURN_SPEED = 2.2  # radians per second with the arrow keys
 EDGE_TURN_SPEED = 3.2  # and at the edge of the window, when the mouse is not captured
 EDGE_ZONE = 0.2  # share of the window's width
 DUST, BLOOD, ACID = (0.36, 0.2, 0.12), (0.2, 0.012, 0.01), (0.3, 1, 0.05)
+SPARKS = (1, 0.75, 0.35)
 MAX_BODIES = 8
+VICTORY_DELAY = 3.2  # Time to watch the boss fall
+FLASHLIGHT = 17
 
 
 def load_number(key, default):
@@ -57,8 +61,9 @@ class App:
 
         self.models = Models(self.renderer)
         front = cinema.build(self.models.surfaces)
-        scenery.build(self.scene, self.models.surfaces, front.clone())
-        self.flashlight = three.SpotLight.new("#fff1d8", 190, 40, 0.44, 0.65, 1.5)
+        self.lights = scenery.build(self.scene, self.models.surfaces, front.clone())
+        self.flashlight = three.SpotLight.new(
+            "#fff1d8", FLASHLIGHT, 40, 0.44, 0.65, 0.5)  # Fades slowly, so close things are not washed out
         self.scene.add(self.flashlight)
         self.scene.add(self.flashlight.target)
         self.view_model = ViewModel(self.models.surfaces)
@@ -67,6 +72,7 @@ class App:
         self.sensitivity = load_number("sensitivity", 1.0)
         self.audio = Audio(load_number("volume", 0.5))
         self.best = int(load_number("best", 0))
+        self.first_wave = self.requested_wave()
 
         self.keys = set()
         self.trigger = False
@@ -92,7 +98,21 @@ class App:
         self.views = {}
         self.bodies = []
         self.world = World()
+        self.world.wave = self.first_wave - 1
+        self.victory_timer = 0
+        self.show_lights()
         self.view_model.show(self.world.weapon.id)
+
+    @staticmethod
+    def requested_wave():
+        """Adding ?wave=10 to the address starts there, for practice. No best score is kept."""
+        value = window.URLSearchParams.new(window.location.search).get("wave") or ""
+        return min(99, max(1, int(value))) if value.isdecimal() else 1
+
+    def show_lights(self):
+        w = self.world
+        self.lights.update(w.lamps, w.power, bool(w.boss))
+        self.flashlight.intensity = FLASHLIGHT if w.flashlight else 0
 
     def run(self):
         self.resize()
@@ -246,13 +266,27 @@ class App:
         if document.pointerLockElement:
             document.exitPointerLock()
         w = self.world
-        record = w.score > self.best
-        if record:
-            self.best = w.score
-            save_number("best", w.score)
+        record = self.keep_score()
         plural = "zombie" if w.kills == 1 else "zombies"
         self.menu.show("Play again", f"Wave {w.wave}, {w.kills} {plural} put down, {w.score:,} points."
                        f"{' A new best!' if record else ''}", title="They got you", best=self.best)
+
+    def keep_score(self):
+        """Save a new best score. Returns whether it was one."""
+        record = self.world.score > self.best and self.first_wave == 1
+        if record:
+            self.best = self.world.score
+            save_number("best", self.best)
+        return record
+
+    def victory(self):
+        self._stop()
+        if document.pointerLockElement:
+            document.exitPointerLock()
+        record = self.keep_score()
+        self.menu.show("Keep going", f"The Usher is dead and the lights are back on. {self.world.score:,} points."
+                       f"{' A new best!' if record else ''} Keep going, and he will be back.",
+                       title="You survived", best=self.best, running=True)
 
     # ---- frame ----------------------------------------------------------
 
@@ -292,9 +326,14 @@ class App:
             self.world.step(dt, self.controls())
             self.handle_events()
             self.sync(dt)
+            self.show_lights()
             self.groan(dt)
             self.effects.update(dt)
             self.hud.update(self.world, dt)
+            if self.victory_timer > 0 and self.playing:
+                self.victory_timer -= dt
+                if self.victory_timer <= 0:
+                    self.victory()
         self.place_camera(dt)
         self.renderer.clear()
         self.renderer.render(self.scene, self.camera)
@@ -329,7 +368,7 @@ class App:
         x, _, z = self.world.player.pos
         near = sorted((hypot(e.pos[0] - x, e.pos[2] - z), e.kind) for e in self.world.enemies)[:4]
         distance, kind = random.choice(near)
-        self.audio.groan(max(0, 1 - distance / 25), deep=kind == "brute")
+        self.audio.groan(max(0, 1 - distance / 25), deep=kind in ("brute", "usher"))
         self.groan_timer = random.uniform(0.7, 2.6)
 
     def sync(self, dt):
@@ -407,7 +446,8 @@ class App:
             self.bodies.append(body)
             if len(self.bodies) > MAX_BODIES:
                 self._remove(self.bodies.pop(0))
-        self.hud.feed(f"+{points} {kind.capitalize()}{' headshot' if head else ''}")
+        if points:  # Helpers that drop with their boss are worth nothing
+            self.hud.feed(f"+{points} {kind.capitalize()}{' headshot' if head else ''}")
 
     def on_spawn(self, pos):
         self.effects.burst((pos[0], 0.2, pos[2]), DUST, 22, 4)
@@ -452,6 +492,34 @@ class App:
         self.audio.wave()
         self.hud.banner(f"Wave {number}")
 
+    def on_boss(self, name):
+        self.audio.boss()
+        self.hud.banner(name, 3)
+        self.hud.feed("Keep your flashlight on him. It slows him down", 6)
+
+    def on_lamp_broken(self, index):
+        x, z, turn = arena.LAMPS[index]
+        self.audio.lamp_broken()
+        self.effects.burst((x + sin(turn) * 0.4, 4.1, z + cos(turn) * 0.4), SPARKS, 26, 5)
+
+    def on_blackout(self):
+        self.audio.power_cut()
+        self.audio.screech()
+        self.hud.banner("Lights out", 2.5)
+
+    def on_flicker(self, _lit):
+        self.audio.flicker()
+
+    def on_screech(self):
+        self.audio.screech()
+
+    def on_victory(self, _wave):
+        self.audio.victory()
+        self.hud.banner("The Usher is dead", 3)
+        self.victory_timer = VICTORY_DELAY
+
     def on_wave_clear(self, number):
+        if self.victory_timer > 0:  # The boss has his own message
+            return
         self.audio.pickup()
         self.hud.banner(f"Wave {number} cleared", 2.5)
