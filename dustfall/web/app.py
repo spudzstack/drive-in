@@ -16,6 +16,7 @@ from .interop import document, element, js, on, three, window
 from .guns import ViewModel
 from .menu import Menu
 from .models import Models
+from .presence import Presence
 from .titlescreen import TitleScreen
 
 GAME_KEYS = {"KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
@@ -72,6 +73,7 @@ class App:
         self.sensitivity = load_number("sensitivity", 1.0)
         self.audio = Audio(load_number("volume", 0.5))
         self.best = int(load_number("best", 0))
+        self.presence = Presence(self.audio, self.hud.feed)
         self.first_wave = self.requested_wave()
 
         self.keys = set()
@@ -100,6 +102,7 @@ class App:
         self.world = World()
         self.world.wave = self.first_wave - 1
         self.victory_timer = 0
+        self.presence.reset()
         self.show_lights()
         self.view_model.show(self.world.weapon.id)
 
@@ -328,6 +331,7 @@ class App:
             self.sync(dt)
             self.show_lights()
             self.groan(dt)
+            self.presence.update(self.world, dt)
             self.effects.update(dt)
             self.hud.update(self.world, dt)
             if self.victory_timer > 0 and self.playing:
@@ -366,7 +370,10 @@ class App:
         if self.groan_timer > 0 or not self.world.enemies:
             return
         x, _, z = self.world.player.pos
-        near = sorted((hypot(e.pos[0] - x, e.pos[2] - z), e.kind) for e in self.world.enemies)[:4]
+        near = sorted((hypot(e.pos[0] - x, e.pos[2] - z), e.kind)
+                      for e in self.world.enemies if e.kind != "usher")[:4]  # He whispers instead
+        if not near:
+            return
         distance, kind = random.choice(near)
         self.audio.groan(max(0, 1 - distance / 25), deep=kind in ("brute", "usher"))
         self.groan_timer = random.uniform(0.7, 2.6)

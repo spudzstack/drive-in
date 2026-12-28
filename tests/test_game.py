@@ -5,6 +5,7 @@ from math import atan2, hypot, inf, pi
 from dustfall import arena, config as cfg
 from dustfall.navigation import FlowField
 from dustfall.physics import make_box, move_body, overlaps, ray_box, ray_sphere, resolve_circle
+from dustfall.web.presence import Presence, bearing
 from dustfall.simulation import Controls, World
 
 DT = 1 / 60
@@ -225,6 +226,48 @@ class UsherTests(unittest.TestCase):
         for _ in range(int(90 / DT)):
             world.step(DT, Controls())
         self.assertTrue(world.over)
+
+
+class PresenceTests(unittest.TestCase):
+    def test_direction_as_heard(self):
+        player = World(seed=1).player
+        player.pos[:] = [0, 0, 0]
+        for yaw in (0, 1.1, -2.5):
+            player.yaw = yaw
+            fx, _, fz = player.aim()
+            _, right, ahead = bearing(player, fx * 5, fz * 5)
+            self.assertAlmostEqual(right, 0, places=6)
+            self.assertAlmostEqual(ahead, 1, places=6)
+            _, right, _ = bearing(player, -fz * 5, fx * 5)
+            self.assertAlmostEqual(right, 1, places=6)
+
+    def test_he_is_heard_during_a_fight(self):
+        steps, whispers = [], []
+
+        class Recorder:
+            def footstep(self, *args, drag):
+                steps.append(drag)
+
+            def whisper(self, *args):
+                whispers.append((now, args[0]))
+
+        captions = []
+        presence = Presence(Recorder(), lambda text, seconds: captions.append(text))
+        world = boss_world()
+        world.boss.summon_timer = inf
+        for tick in range(int(60 / DT)):
+            now = tick * DT
+            world.player.health = cfg.PLAYER_HEALTH
+            if now > 30:
+                world.boss.enemy.health = world.boss.max_health * 0.3
+            world.step(DT, Controls())
+            presence.update(world, DT)
+        self.assertGreater(len(steps), 60)
+        self.assertGreater(len(whispers), 4)
+        self.assertEqual(len(captions), len(whispers))
+        times = [t for t, _ in whispers]
+        self.assertGreaterEqual(min(b - a for a, b in zip(times, times[1:])), 4.4)
+        print(f"\n  usher: {len(steps)} steps, whispers {[line for _, line in whispers]}", end="")
 
 
 class CombatTests(unittest.TestCase):

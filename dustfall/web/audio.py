@@ -5,6 +5,23 @@ from array import array
 
 from .interop import window
 
+# Whispered speech sounds: (seconds, breath through the mouth, hiss, the mouth's two resonances)
+SOUNDS = {
+    "ee": (0.17, 1, 0, 300, 2300), "ay": (0.18, 1, 0, 480, 1950), "ah": (0.17, 1, 0, 760, 1250),
+    "oo": (0.2, 1, 0, 340, 900), "ih": (0.12, 1, 0, 400, 2000), "er": (0.17, 1, 0, 480, 1350),
+    "n": (0.1, 0.35, 0, 280, 1500), "h": (0.08, 0.5, 0.1, 600, 1500),
+    "s": (0.17, 0, 1, 400, 2000), "sh": (0.3, 0.2, 0.75, 400, 1900),
+    "-": (0.05, 0, 0, 400, 1600), "t": (0.04, 0.1, 0.8, 400, 1900), "k": (0.04, 0.8, 0.2, 400, 1700),
+}
+WHISPERS = {
+    "Take your seat": "- t ay - k ee er s ee - t",
+    "Sit down": "s ih - t - ah oo n",
+    "Shhh": "sh sh sh sh",
+    "I see you": "ah ih s ee - ee oo",
+    "Behind you": "- ee h ah ih n - ee oo",
+    "Lights out": "n ah ih - t s ah oo - t",
+}
+
 
 class Audio:
     def __init__(self, volume):
@@ -36,6 +53,92 @@ class Audio:
         node.gain.exponentialRampToValueAtTime(0.001, now + duration)
         node.connect(self.master)
         return node
+
+    def _placed(self, right, ahead):
+        """A way into the mix that sounds as if it comes from a direction. Behind is duller."""
+        pan = self.ctx.createStereoPanner()
+        pan.pan.value = max(-1, min(1, right)) * 0.9
+        muffle = self.ctx.createBiquadFilter()
+        muffle.type = "lowpass"
+        muffle.frequency.value = 9000 if ahead > 0 else 9000 - 5500 * -ahead
+        muffle.connect(pan)
+        pan.connect(self.master)
+        return muffle
+
+    def footstep(self, close, right, ahead, drag):
+        """A heavy shoe on concrete, or the bare foot he drags."""
+        if not self.ctx:
+            return
+        now, out = self.ctx.currentTime, self._placed(right, ahead)
+        level = 0.06 + 0.6 * close ** 1.6
+
+        def fade(gain, attack, length):
+            node = self.ctx.createGain()
+            node.gain.setValueAtTime(0.0001, now)
+            node.gain.linearRampToValueAtTime(gain, now + attack)
+            node.gain.exponentialRampToValueAtTime(0.0005, now + length)
+            node.connect(out)
+            return node
+
+        if not drag:
+            thud = self.ctx.createOscillator()
+            thud.type = "sine"
+            thud.frequency.setValueAtTime(random.uniform(105, 125), now)
+            thud.frequency.exponentialRampToValueAtTime(48, now + 0.12)
+            thud.connect(fade(level, 0.004, 0.16))
+            thud.start()
+            thud.stop(now + 0.17)
+        length = 0.24 if drag else 0.07
+        scuff = self.ctx.createBufferSource()
+        scuff.buffer = self.noise_buffer
+        band = self.ctx.createBiquadFilter()
+        band.type = "bandpass"
+        band.Q.value = 0.8
+        band.frequency.setValueAtTime(1500 if drag else 2200, now)
+        band.frequency.linearRampToValueAtTime(800 if drag else 1600, now + length)
+        scuff.connect(band)
+        band.connect(fade(level * (1.5 if drag else 0.9), 0.07 if drag else 0.003, length))
+        scuff.start(0, random.random() * 0.6, length)
+
+    def whisper(self, line, close, right, ahead):
+        """Breath shaped into words: noise through a mouth that keeps changing shape."""
+        if not self.ctx:
+            return
+        now, out = self.ctx.currentTime, self._placed(right, ahead)
+        level = 0.35 + 0.65 * close
+        source = self.ctx.createBufferSource()
+        source.buffer = self.noise_buffer
+        source.loop = True
+
+        def path(kind, frequency, q):
+            band = self.ctx.createBiquadFilter()
+            band.type, band.Q.value = kind, q
+            band.frequency.value = frequency
+            gain = self.ctx.createGain()
+            gain.gain.setValueAtTime(0, now)
+            source.connect(band)
+            band.connect(gain)
+            gain.connect(out)
+            return band.frequency, gain.gain
+
+        low, low_gain = path("bandpass", 400, 6)
+        high, high_gain = path("bandpass", 1800, 9)
+        _hiss, hiss_gain = path("highpass", 4200, 0.7)
+        t = now + 0.02
+        for sound in WHISPERS[line].split():
+            length, breath, hiss, first, second = SOUNDS[sound]
+            length *= 1.35  # Slow and deliberate
+            ready = t + min(0.035, length * 0.4)
+            low.linearRampToValueAtTime(first, ready)
+            high.linearRampToValueAtTime(second, ready)
+            for gain, value in ((low_gain, breath * 1.3), (high_gain, breath * 2.0), (hiss_gain, hiss * 0.5)):
+                gain.linearRampToValueAtTime(value * level, ready)
+                gain.setValueAtTime(value * level, t + length)
+            t += length
+        for gain in (low_gain, high_gain, hiss_gain):
+            gain.linearRampToValueAtTime(0, t + 0.15)
+        source.start()
+        source.stop(t + 0.2)
 
     def _noise(self, duration, gain, cutoff):
         if not self.ctx:
