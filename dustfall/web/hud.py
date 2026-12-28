@@ -54,6 +54,7 @@ class Hud:
         if world.boss:
             self.text("boss-name", world.boss.enemy.spec.name)
             self.style("boss-bar", "transform", f"scaleX({world.boss.share:.3f})")
+            self.style("boss-bar", "background", "#ffc53a" if world.boss.exposed else "#d3141c")
         self.text("score", f"{world.score:,}")
 
         hint = ""

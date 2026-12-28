@@ -50,6 +50,7 @@ LOOKS = {
     "spitter": [Look("#7c9a55", "#5b5a44", "#3a3a30", hair=None, bulk=1.08, sleeves=False)],
     "brute": [Look("#6d7466", "#2f2d2c", "#33302b", hair=None, bulk=1.3, sleeves=False, ribs=True)],
     "usher": [Look("#8d8c7c", "#6d1218", "#17161b", hair=None, bulk=0.88)],
+    "projectionist": [Look("#8f8b7a", "#4a4038", "#26211e", hair=None, sleeves=False)],
 }
 
 
@@ -122,7 +123,7 @@ def _head(b, kind, o):
 def _arm(detail, o, side, kind):
     """One reaching arm, measured from its shoulder."""
     b = Builder(detail)
-    thick = 1.45 if kind == "brute" else 1
+    thick = {"brute": 1.45, "projectionist": 1.2}.get(kind, 1)
     elbow = (side * 0.085, -0.13 if side < 0 else -0.2, 0.23)
     hand = (side * 0.01, -0.06 if side < 0 else -0.17, 0.5)
     middle = tuple(e * 0.62 for e in elbow)
@@ -220,13 +221,15 @@ def _leg(detail, o, side):
     return thigh, shin
 
 
-def prototype(kind, look, surfaces, detail=DETAIL):
+def prototype(kind, look, surfaces, detail=DETAIL, dress=None):
     root = three.Group.new()
     body = Builder(detail)
     _torso(body, kind, look)
     _head(body, kind, look)
     if kind == "usher":
         _uniform(body)
+    if dress:
+        dress(body, look)
     upper = body.build(surfaces, shadow=True)
     upper.name = "upper"
     upper.position.y = HIP

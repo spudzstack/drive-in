@@ -44,13 +44,21 @@ health or ammo.
 | Runner | Wave 2 | Faster than you can walk. Sprint, or shoot it early. |
 | Spitter | Wave 3 | Spits acid from range. Use cover. |
 | Brute | Wave 4 | Takes a lot of shots and hits very hard. |
-| **The Usher** | Every 10th wave | A boss who breaks the lamps and stalks you in the dark. |
+| **The Usher** | Wave 10, then every 20 | A boss who breaks the lamps and stalks you in the dark. |
+| **The Projectionist** | Wave 20, then every 20 | A four-armed giant with a projector lamp in his chest. |
 
 The Usher rushes you, strikes and hides again. Listen for him: his footsteps and whispers come
 from wherever he is. Your flashlight slows him, and he flees if you
 hold it on him for long enough. When he is badly hurt he cuts the power and your flashlight
-starts to fail. Beat him to win, then stop or keep going: he returns tougher every time.
-Add `?wave=10` to the address to practise the fight. Practice runs don't count as a best score.
+starts to fail.
+
+The Projectionist shrugs off most bullets. Jump the shockwave when his spiked fist lands, then
+shoot the lamp in his chest while it is open. You can also shoot off his back arms, one with
+blades and one with the fist. After that he burns you with a beam from the lamp: hide behind a
+container, or circle him up close. When he is badly hurt he puts out every light.
+
+Beat a boss to win, then stop or keep going: each returns tougher every time.
+Add `?wave=10` or `?wave=20` to the address to practise a fight. Practice runs don't count as a best score.
 
 ## Code
 
@@ -59,7 +67,7 @@ Add `?wave=10` to the address to practise the fight. Practice runs don't count a
 | `dustfall/config.py` | Weapon, enemy and wave balance. Start here to tune the game. |
 | `dustfall/arena.py` | Map layout and spawn points |
 | `dustfall/simulation.py` | Game rules, with no browser code |
-| `dustfall/usher.py` | How the boss thinks |
+| `dustfall/boss.py`, `usher.py`, `projectionist.py` | How the bosses think |
 | `dustfall/physics.py`, `navigation.py` | Collision, ray casts and enemy pathfinding |
 | `dustfall/web/` | Drawing, sound, HUD and input |
 | `pyscript.toml` | Python files and libraries the browser loads. Add new modules here. |

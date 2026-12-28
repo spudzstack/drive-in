@@ -6,11 +6,12 @@ from math import atan, cos, degrees, hypot, radians, sin, tan
 from pyodide.ffi import create_proxy
 
 from .. import arena
-from ..config import EYE_HEIGHT
+from ..config import BEAM_CHARGE, BEAM_TIME, BOSS_EVERY, EYE_HEIGHT
 from ..simulation import Controls, World
 from . import cinema, scenery
 from .audio import Audio
 from .effects import Effects
+from .giant import GiantEffects
 from .hud import Hud
 from .interop import document, element, js, on, three, window
 from .guns import ViewModel
@@ -31,6 +32,10 @@ SPARKS = (1, 0.75, 0.35)
 MAX_BODIES = 8
 VICTORY_DELAY = 3.2  # Time to watch the boss fall
 FLASHLIGHT = 17
+BOSS_HINTS = {
+    "usher": "Keep your flashlight on him. It slows him down",
+    "projectionist": "Shoot the lamp in his chest when it opens. Jump the shockwaves",
+}
 
 
 def load_number(key, default):
@@ -69,6 +74,7 @@ class App:
         self.scene.add(self.flashlight.target)
         self.view_model = ViewModel(self.models.surfaces)
         self.effects = Effects(self.scene)
+        self.giant_effects = GiantEffects(self.scene)
         self.hud = Hud()
         self.sensitivity = load_number("sensitivity", 1.0)
         self.audio = Audio(load_number("volume", 0.5))
@@ -102,6 +108,8 @@ class App:
         self.world = World()
         self.world.wave = self.first_wave - 1
         self.victory_timer = 0
+        self.beaten = ""
+        self.giant_effects.update(None)
         self.presence.reset()
         self.show_lights()
         self.view_model.show(self.world.weapon.id)
@@ -114,7 +122,7 @@ class App:
 
     def show_lights(self):
         w = self.world
-        self.lights.update(w.lamps, w.power, bool(w.boss))
+        self.lights.update(w.lamps, w.power, w.boss.enemy.kind if w.boss else None)
         self.flashlight.intensity = FLASHLIGHT if w.flashlight else 0
 
     def run(self):
@@ -287,8 +295,8 @@ class App:
         if document.pointerLockElement:
             document.exitPointerLock()
         record = self.keep_score()
-        self.menu.show("Keep going", f"The Usher is dead and the lights are back on. {self.world.score:,} points."
-                       f"{' A new best!' if record else ''} Keep going, and he will be back.",
+        self.menu.show("Keep going", f"{self.beaten} is dead and the lights are back on. {self.world.score:,} points."
+                       f"{' A new best!' if record else ''} Another boss waits on wave {self.world.wave + BOSS_EVERY}.",
                        title="You survived", best=self.best, running=True)
 
     # ---- frame ----------------------------------------------------------
@@ -330,6 +338,7 @@ class App:
             self.handle_events()
             self.sync(dt)
             self.show_lights()
+            self.giant_effects.update(self.world.boss)
             self.groan(dt)
             self.presence.update(self.world, dt)
             self.effects.update(dt)
@@ -375,7 +384,7 @@ class App:
         if not near:
             return
         distance, kind = random.choice(near)
-        self.audio.groan(max(0, 1 - distance / 25), deep=kind in ("brute", "usher"))
+        self.audio.groan(max(0, 1 - distance / 25), deep=kind in ("brute", "projectionist"))
         self.groan_timer = random.uniform(0.7, 2.6)
 
     def sync(self, dt):
@@ -387,6 +396,8 @@ class App:
             if enemy.id not in self.views:
                 self.views[enemy.id] = view = self.models.enemy(enemy.kind)
                 self.scene.add(view.root)
+                if w.boss and enemy is w.boss.enemy:
+                    view.boss = w.boss
             self.views[enemy.id].update(enemy, dt)
         for bolt in w.bolts:
             alive.add(bolt.id)
@@ -454,7 +465,7 @@ class App:
             if len(self.bodies) > MAX_BODIES:
                 self._remove(self.bodies.pop(0))
         if points:  # Helpers that drop with their boss are worth nothing
-            self.hud.feed(f"+{points} {kind.capitalize()}{' headshot' if head else ''}")
+            self.hud.feed(f"+{points} {kind.capitalize()}{' headshot' if head and kind not in BOSS_HINTS else ''}")
 
     def on_spawn(self, pos):
         self.effects.burst((pos[0], 0.2, pos[2]), DUST, 22, 4)
@@ -502,7 +513,7 @@ class App:
     def on_boss(self, name):
         self.audio.boss()
         self.hud.banner(name, 3)
-        self.hud.feed("Keep your flashlight on him. It slows him down", 6)
+        self.hud.feed(BOSS_HINTS[self.world.boss.enemy.kind], 6)
 
     def on_lamp_broken(self, index):
         x, z, turn = arena.LAMPS[index]
@@ -520,9 +531,31 @@ class App:
     def on_screech(self):
         self.audio.screech()
 
-    def on_victory(self, _wave):
+    def on_boss_sweep(self):
+        self.audio.swipe()
+
+    def on_boss_slam(self):
+        self.audio.windup()
+
+    def on_boss_charge(self):
+        self.audio.beam_charge(BEAM_CHARGE)
+
+    def on_beam(self):
+        self.audio.beam(BEAM_TIME)
+
+    def on_slam(self, pos):
+        self.audio.slam()
+        self.effects.burst(pos, DUST, 40, 7)
+
+    def on_arm_lost(self, name, pos):
+        self.audio.arm_lost()
+        self.effects.burst(pos, BLOOD, 45, 5)
+        self.hud.feed("The blades are off" if name == "blade" else "The fist is off. Take cover from the beam", 3)
+
+    def on_victory(self, name):
         self.audio.victory()
-        self.hud.banner("The Usher is dead", 3)
+        self.beaten = name
+        self.hud.banner(f"{name} is dead", 3)
         self.victory_timer = VICTORY_DELAY
 
     def on_wave_clear(self, number):

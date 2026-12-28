@@ -130,13 +130,16 @@ class Lights:
         self.dead = three.MeshBasicMaterial.new(js(color="#0b0d0f"))
         self.board = cinema.getObjectByName("marquee")
         self.usual_sign = self.board.material
-        self.boss_sign = marquee("TONIGHT ONLY", "THE USHER", "PLEASE STAY SEATED")
+        self.boss_signs = {
+            "usher": marquee("TONIGHT ONLY", "THE USHER", "PLEASE STAY SEATED"),
+            "projectionist": marquee("FINAL REEL", "THE PROJECTIONIST", "NO REFUNDS"),
+        }
         parts = [cinema.children[i] for i in range(cinema.children.length)]
         self.signs = [(part, part.material) for part in parts if getattr(part.material, "isMeshBasicMaterial", False)]
         self.shown = None
 
     def update(self, lamps, power, boss):
-        """Match the simulation, doing nothing unless something has changed."""
+        """Match the simulation (`boss` is a kind or None), doing nothing unless something has changed."""
         state = (*lamps, power, boss)
         if state == self.shown:
             return
@@ -155,7 +158,7 @@ class Lights:
         for part, material in self.signs:
             part.material = material if power else self.dead
         if power:
-            self.board.material = self.boss_sign if boss else self.usual_sign
+            self.board.material = self.boss_signs.get(boss, self.usual_sign)
 
 
 def build(scene, surfaces, cinema):

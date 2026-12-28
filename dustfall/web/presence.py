@@ -1,4 +1,4 @@
-"""Lets the player hear where the Usher is: his footsteps, and whispers once he hides."""
+"""Lets the player hear where a boss is: footsteps, and the Usher's whispers once he hides."""
 
 from math import cos, hypot, sin
 
@@ -46,7 +46,8 @@ class Presence:
             if self.walked > STEP_LENGTH:
                 self.walked = 0
                 self.bad_leg = not self.bad_leg
-                self.audio.footstep(close, right, ahead, drag=self.bad_leg)
+                giant = boss.enemy.kind == "projectionist"
+                self.audio.footstep(close, right, ahead, drag=self.bad_leg and not giant, heavy=giant)
         self.last = (x, z)
 
         self.quiet -= dt

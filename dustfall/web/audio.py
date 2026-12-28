@@ -65,8 +65,8 @@ class Audio:
         pan.connect(self.master)
         return muffle
 
-    def footstep(self, close, right, ahead, drag):
-        """A heavy shoe on concrete, or the bare foot he drags."""
+    def footstep(self, close, right, ahead, drag, heavy=False):
+        """A shoe on concrete, a bare foot being dragged, or the tread of a giant."""
         if not self.ctx:
             return
         now, out = self.ctx.currentTime, self._placed(right, ahead)
@@ -83,11 +83,12 @@ class Audio:
         if not drag:
             thud = self.ctx.createOscillator()
             thud.type = "sine"
-            thud.frequency.setValueAtTime(random.uniform(105, 125), now)
-            thud.frequency.exponentialRampToValueAtTime(48, now + 0.12)
-            thud.connect(fade(level, 0.004, 0.16))
+            deep, length = (0.6, 0.34) if heavy else (1, 0.16)
+            thud.frequency.setValueAtTime(random.uniform(105, 125) * deep, now)
+            thud.frequency.exponentialRampToValueAtTime(48 * deep, now + length * 0.75)
+            thud.connect(fade(level * (1.3 if heavy else 1), 0.004, length))
             thud.start()
-            thud.stop(now + 0.17)
+            thud.stop(now + length + 0.01)
         length = 0.24 if drag else 0.07
         scuff = self.ctx.createBufferSource()
         scuff.buffer = self.noise_buffer
@@ -252,3 +253,50 @@ class Audio:
     def victory(self):
         for pitch in (262, 330, 392, 523):
             self._tone(pitch, pitch * 1.002, 2.2, 0.16, "triangle")
+
+    def windup(self):
+        self._tone(70, 160, 0.8, 0.25, "sawtooth")
+
+    def slam(self):
+        self._tone(90, 22, 0.9, 0.9, "sine")
+        self._noise(0.6, 0.8, 900)
+
+    def swipe(self):
+        self._noise(0.45, 0.35, 5000)
+
+    def beam_charge(self, seconds):
+        """A projector running up to speed."""
+        self._tone(90, 900, seconds, 0.12, "sawtooth")
+        self._ratchet(seconds, 14, 34)
+
+    def beam(self, seconds):
+        for pitch in (110, 111.5, 330):
+            self._tone(pitch, pitch * 0.9, seconds, 0.16, "sawtooth")
+        self._noise(0.95, 0.4, 7000)
+        self._ratchet(seconds, 34, 30)
+
+    def _ratchet(self, seconds, slow, fast):
+        """Film clattering through a gate: a run of clicks."""
+        if not self.ctx:
+            return
+        now = self.ctx.currentTime
+        osc = self.ctx.createOscillator()
+        osc.type = "sawtooth"
+        osc.frequency.setValueAtTime(slow, now)
+        osc.frequency.linearRampToValueAtTime(fast, now + seconds)
+        click = self.ctx.createBiquadFilter()
+        click.type = "highpass"
+        click.frequency.value = 1800
+        level = self.ctx.createGain()
+        level.gain.setValueAtTime(0.5, now)
+        level.gain.setValueAtTime(0.5, now + seconds * 0.85)
+        level.gain.linearRampToValueAtTime(0, now + seconds)
+        osc.connect(click)
+        click.connect(level)
+        level.connect(self.master)
+        osc.start()
+        osc.stop(now + seconds)
+
+    def arm_lost(self):
+        self._noise(0.4, 0.7, 3000)
+        self._tone(420, 90, 0.7, 0.3, "sawtooth")

@@ -14,8 +14,10 @@ from .navigation import FlowField
 from .physics import (
     can_see, direction_to, make_box, move_body, ray_box, ray_sphere, ray_world, resolve_circle,
 )
+from .projectionist import Projectionist
 from .usher import Usher
 
+BOSSES = {"usher": Usher, "projectionist": Projectionist}
 MAX_PITCH = pi / 2 - 0.02
 
 
@@ -264,21 +266,26 @@ class World:
         self.fire_timer = spec.interval
         aim, eye, spread = self.player.aim(), self.player.eye, self.spread()
         impacts = []
-        totals = {}  # enemy id -> [enemy, damage, headshot]
+        totals = {}  # (enemy id, part) -> [enemy, damage, part]
         for _ in range(spec.pellets):
             d = self._scatter(aim, spread)
             wall = ray_world(eye, d, self.boxes)
-            enemy, dist, head = self._hit_enemy(eye, d, wall)
+            enemy, dist, part = self._hit_enemy(eye, d, wall)
             end = tuple(eye[i] + d[i] * min(dist, 200) for i in range(3))
             impacts.append((end, enemy is not None))
             if enemy:
-                entry = totals.setdefault(enemy.id, [enemy, 0, False])
-                entry[1] += spec.damage * (cfg.HEADSHOT if head else 1)
-                entry[2] = entry[2] or head
+                entry = totals.setdefault((enemy.id, part), [enemy, 0, part])
+                entry[1] += spec.damage
         self.player.recoil += spec.kick * (1 - 0.3 * self.sights)
         self.emit("shot", w.id, impacts)
-        for enemy, damage, head in totals.values():
-            self._damage_enemy(enemy, damage, head)
+        for enemy, damage, part in totals.values():
+            if enemy.health <= 0:
+                continue
+            if self.boss and enemy is self.boss.enemy:
+                damage = self.boss.damage(part, damage)
+            elif part == "head":
+                damage *= cfg.HEADSHOT
+            self._damage_enemy(enemy, damage, part in ("head", "lamp"))
 
     def _scatter(self, d, spread):
         # Offset within a disc perpendicular to the aim direction.
@@ -293,15 +300,21 @@ class World:
         return (v[0] / length, v[1] / length, v[2] / length)
 
     def _hit_enemy(self, origin, d, limit):
-        """Nearest enemy along a ray: (enemy or None, distance, was it the head)."""
-        best = (None, limit, False)
+        """Nearest enemy along a ray: (enemy or None, distance, part that was hit)."""
+        best = (None, limit, "")
         for e in self.enemies:
+            if self.boss and e is self.boss.enemy:
+                found = self.boss.hit(origin, d)
+                if found:
+                    if found[0] < best[1]:
+                        best = (e, *found)
+                    continue
             s = e.spec.scale
             head = ray_sphere(origin, d, e.head, 0.2 * s)
             body = ray_box(origin, d, make_box(e.pos[0], e.pos[2], 0.62 * s, 0.62 * s, 1.4 * s))
             dist = min(head, body)
             if dist < best[1]:
-                best = (e, dist, head < inf and head <= body + 0.3)
+                best = (e, dist, "head" if head < inf and head <= body + 0.3 else "")
         return best
 
     def _damage_enemy(self, enemy, amount, head):
@@ -332,7 +345,7 @@ class World:
         self.lamps = [True] * len(self.lamps)
         self.power = self.flashlight = True
         self._drop("health", boss.pos)
-        self.emit("victory", self.wave)
+        self.emit("victory", boss.spec.name)
 
     # ---- pickups --------------------------------------------------------
 
@@ -397,9 +410,11 @@ class World:
             w.ammo = w.spec.magazine
             if w.reserve is not None:
                 w.reserve = max(w.reserve, w.spec.reserve)
-        enemy = self.spawn("usher")
-        enemy.health *= 1 + cfg.BOSS_GROWTH * (self.wave // cfg.BOSS_EVERY - 1)
-        self.boss = Usher(self, enemy)
+        turn = self.wave // cfg.BOSS_EVERY - 1
+        kind = cfg.BOSSES[turn % len(cfg.BOSSES)]
+        enemy = self.spawn(kind, BOSSES[kind].ENTRANCE)
+        enemy.health *= 1 + cfg.BOSS_GROWTH * (turn // len(cfg.BOSSES))
+        self.boss = BOSSES[kind](self, enemy)
         self.emit("boss", enemy.spec.name)
 
     def spawn(self, kind, at=None):

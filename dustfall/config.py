@@ -47,6 +47,7 @@ ENEMIES = {
     "spitter": EnemySpec("Spitter", 85, 2.0, 0.48, 1.02, 175, 12, 18, 2.6, True),
     "brute": EnemySpec("Brute", 320, 2.7, 0.6, 1.22, 350, 30, 2.1, 1.8, False),
     "usher": EnemySpec("The Usher", 2800, 7.4, 0.5, 1.36, 5000, 26, 2.7, 1.5, False),
+    "projectionist": EnemySpec("The Projectionist", 4400, 3.1, 0.75, 1.85, 8000, 24, 4.0, 1.7, False),
 }
 
 PLAYER_HEALTH = 100
@@ -69,7 +70,8 @@ WAVE_BREAK = 4.0
 PICKUP_LIFETIME = 25.0
 
 BOSS_EVERY = 10  # waves
-BOSS_GROWTH = 0.5  # extra health each time he returns
+BOSSES = ("usher", "projectionist")  # They take turns
+BOSS_GROWTH = 0.5  # extra health each time one returns
 FLASHLIGHT_RANGE = 24.0
 FLASHLIGHT_ANGLE = 0.3  # radians from the centre of the beam
 USHER_LIT_SPEED = 0.38  # share of his speed left in the flashlight
@@ -79,6 +81,29 @@ USHER_WINDUP = 0.45
 USHER_BLACKOUT_AT = 0.4  # share of his health
 USHER_SUMMON_TIME = 11.0
 USHER_MAX_HELPERS = 4
+
+PROJECTIONIST_CLIMB = 2.2  # seconds to get over the wall
+PROJECTIONIST_ARM = 520  # health of each back arm
+PROJECTIONIST_ARMOUR = {"body": 0.35, "head": 0.6, "lamp": 2.0, "blade": 1.0, "fist": 1.0}
+PROJECTIONIST_BEAM_AT = 0.6  # share of his health; losing the fist also brings it on
+PROJECTIONIST_BLACKOUT_AT = 0.35
+PROJECTIONIST_SUMMON_TIME = 13.0
+PROJECTIONIST_MAX_HELPERS = 4
+SWEEP_WINDUP = 0.6
+CLAW_RANGE = 2.9  # once the blades are gone
+CLAW_DAMAGE = 15
+SLAM_WINDUP = 1.0
+SLAM_RANGE = 16.0
+SHOCKWAVE_SPEED = 10.0
+SHOCKWAVE_DAMAGE = 22
+SHOCKWAVE_CLEARANCE = 0.35  # metres off the ground that avoid it
+LAMP_OPEN_TIME = 2.6  # after a slam
+BEAM_CHARGE = 1.4
+BEAM_TIME = 2.8
+BEAM_TURN = 0.42  # radians per second
+BEAM_DAMAGE = 9  # every BEAM_TICK
+BEAM_TICK = 0.25
+BEAM_RADIUS = 0.5
 
 
 def wave_roster(wave):

@@ -2,23 +2,29 @@
 
 import random
 
+from . import giant
 from .builder import Builder, Surfaces
 from .interop import js, mesh, three
-from .zombies import ACID, LOOKS, ZombieView, prototype
+from .zombies import ACID, DETAIL, LOOKS, ZombieView, prototype
 
 
 class Models:
     def __init__(self, renderer):
         self.surfaces = Surfaces(renderer)
         self.zombies = {
-            kind: [prototype(kind, look, self.surfaces) for look in looks] for kind, looks in LOOKS.items()
+            kind: [
+                prototype(kind, look, self.surfaces, dress=giant.dress if kind == "projectionist" else None)
+                for look in looks] for kind, looks in LOOKS.items()
         }
+        for body, look in zip(self.zombies["projectionist"], LOOKS["projectionist"]):
+            giant.fit(body, look, self.surfaces, DETAIL)
         self.pickups = {"health": self._medkit(), "ammo": self._ammo_can()}
         self.acid_shape = three.SphereGeometry.new(0.1, 10, 8)
         self.acid_material = three.MeshBasicMaterial.new(js(color=ACID))
 
     def enemy(self, kind):
-        return ZombieView(random.choice(self.zombies[kind]))
+        view = giant.GiantView if kind == "projectionist" else ZombieView
+        return view(random.choice(self.zombies[kind]))
 
     def bolt(self, bolt):
         """A glob of acid, stretched along its flight path."""

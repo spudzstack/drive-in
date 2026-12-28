@@ -5,6 +5,7 @@ from math import atan2, hypot, inf, pi
 from dustfall import arena, config as cfg
 from dustfall.navigation import FlowField
 from dustfall.physics import make_box, move_body, overlaps, ray_box, ray_sphere, resolve_circle
+from dustfall.projectionist import ARMS, LAMP
 from dustfall.web.presence import Presence, bearing
 from dustfall.simulation import Controls, World
 
@@ -143,9 +144,9 @@ class WeaponTests(unittest.TestCase):
             self.assertTrue(used == 1 if slot == 0 else used >= expected - 1, used)
 
 
-def boss_world(seed=5):
+def boss_world(seed=5, wave=cfg.BOSS_EVERY):
     world = World(seed=seed)
-    world.wave = cfg.BOSS_EVERY - 1
+    world.wave = wave - 1
     world.break_timer = DT / 2
     world.step(DT, Controls())
     world.boss.enemy.rising = 0
@@ -157,9 +158,8 @@ class UsherTests(unittest.TestCase):
         world = boss_world()
         self.assertEqual([e.kind for e in world.enemies], ["usher"])
         self.assertIn(("boss", "The Usher"), world.events)
-        later = World(seed=5)
-        later.wave, later.break_timer = cfg.BOSS_EVERY * 2 - 1, DT / 2
-        later.step(DT, Controls())
+        later = boss_world(wave=cfg.BOSS_EVERY * 3)
+        self.assertEqual(later.boss.enemy.kind, "usher")
         self.assertGreater(later.boss.max_health, world.boss.max_health)
 
     def test_flashlight_slows_him_until_he_flees(self):
@@ -228,6 +228,153 @@ class UsherTests(unittest.TestCase):
         self.assertTrue(world.over)
 
 
+def giant_world(seed=5):
+    world = boss_world(seed, cfg.BOSS_EVERY * 2)
+    world.boss.summon_timer = inf
+    world.player.pos[:] = [0, 0, 22]
+    world.boss.enemy.pos[:] = [0, 0, 12]
+    world.boss.enemy.yaw = 0
+    return world
+
+
+class ProjectionistTests(unittest.TestCase):
+    def shoot(self, world, point):
+        """Damage done by one rifle shot at a point."""
+        world.select(1)
+        world.sights = 1
+        before = world.boss.enemy.health
+        aim_at(world, point)
+        d = world.player.aim()
+        enemy, _, part = world._hit_enemy(world.player.eye, d, inf)
+        self.assertIs(enemy, world.boss.enemy)
+        world._damage_enemy(enemy, world.boss.damage(part, 19), False)
+        return part, before - world.boss.enemy.health
+
+    def test_he_takes_turns_with_the_usher(self):
+        world = boss_world(wave=cfg.BOSS_EVERY * 2)
+        self.assertEqual(world.boss.enemy.kind, "projectionist")
+        self.assertEqual(world.boss.max_health, cfg.ENEMIES["projectionist"].health)
+
+    def test_lamp_is_only_weak_while_open(self):
+        world = giant_world()
+        boss = world.boss
+        part, closed = self.shoot(world, boss.place(LAMP))
+        self.assertEqual(part, "body")
+        boss.enter("open")
+        part, opened = self.shoot(world, boss.place(LAMP))
+        self.assertEqual(part, "lamp")
+        self.assertGreater(opened, closed * 5)
+        boss.enemy.yaw = pi  # From behind, his body is in the way
+        self.assertEqual(self.shoot(world, boss.place(LAMP))[0], "body")
+
+    def test_gun_damage_to_each_boss(self):
+        """Fires the real gun, as the rules above only cover part of the way there."""
+        rifle = cfg.WEAPONS["rifle"].damage
+        armour = cfg.PROJECTIONIST_ARMOUR
+        for wave, state, spot, expected in (
+            (20, "advance", "head", rifle * armour["head"]), (20, "open", LAMP, rifle * armour["lamp"]),
+            (20, "advance", ARMS["blade"][0], rifle), (10, "stalk", "head", rifle * cfg.HEADSHOT),
+        ):
+            world = boss_world(wave=wave)
+            boss = world.boss
+            world.player.pos[:], boss.enemy.pos[:], boss.enemy.yaw = [0, 0, 22], [0, 0, 16], 0
+            boss.enter(state)
+            world.select(1)
+            world.spread = lambda: 0
+            aim_at(world, boss.enemy.head if spot == "head" else boss.place(spot))
+            world._fire(world.weapon)
+            self.assertAlmostEqual(boss.max_health - boss.enemy.health, expected, places=5)
+
+    def test_arms_come_off_and_bring_on_the_beam(self):
+        world = giant_world()
+        boss = world.boss
+        for name in ("blade", "fist"):
+            for _ in range(200):
+                if name not in boss.arms:
+                    break
+                self.assertEqual(self.shoot(world, boss.place(ARMS[name][0]))[0], name)
+            self.assertIn("arm_lost", [e[0] for e in world.events])
+        self.assertEqual(boss.arms, {})
+        states = set()
+        for _ in range(int(12 / DT)):
+            world.player.health = cfg.PLAYER_HEALTH
+            world.step(DT, Controls())
+            states.add(boss.state)
+        self.assertIn("beam", states)
+        self.assertNotIn("slam", states)
+
+    def shockwave_damage(self, jump=False, at=(0, 0, 22)):
+        world = giant_world()
+        world.player.pos[:] = list(at)
+        world.boss.enter("slam")
+        for _ in range(int(3 / DT)):
+            ring = world.boss.ring
+            near = ring and hypot(at[0] - ring[0], at[2] - ring[1]) - ring[2] < 2
+            world.step(DT, Controls(jump=bool(jump and near)))
+        return cfg.PLAYER_HEALTH - world.player.health
+
+    def test_shockwave_can_be_jumped(self):
+        self.assertEqual(self.shockwave_damage(), cfg.SHOCKWAVE_DAMAGE)
+        self.assertEqual(self.shockwave_damage(jump=True), 0)
+
+    def beam_damage(self, controls=Controls(), at=(0, 0, 22)):
+        world = giant_world()
+        world.player.pos[:] = list(at)
+        world.boss.enter("charge")
+        for _ in range(int(4.3 / DT)):
+            world.step(DT, controls(world) if callable(controls) else controls)
+        return cfg.PLAYER_HEALTH - world.player.health
+
+    def test_beam_burns_but_can_be_avoided(self):
+        still = self.beam_damage()
+        self.assertGreater(still, 60)
+        # Circling him up close outruns it, and a container stops it
+
+        def circle(world):
+            aim_at(world, world.boss.enemy.head)
+            return Controls(right=1)
+
+        self.assertLess(self.beam_damage(circle, at=(0, 0, 17)), still / 3)
+        self.assertEqual(self.beam_damage(at=(-16, 0, 16)), 0)
+
+    def test_fights_can_be_won(self):
+        """A bot shoots what a player would: an open lamp, then the arms, then the body."""
+        for seed in range(6):
+            world = boss_world(seed, cfg.BOSS_EVERY * 2)
+            world.boss.enemy.rising = cfg.PROJECTIONIST_CLIMB
+            world.select(1)
+            taken, seconds, states, last_seen = 0, 0, set(), 0
+            while world.boss and seconds < 240:
+                seconds += DT
+                p, boss, e = world.player, world.boss, world.boss.enemy
+                taken += cfg.PLAYER_HEALTH - p.health
+                p.health = cfg.PLAYER_HEALTH
+                states.add(boss.state)
+                if e.sees_player:
+                    last_seen = seconds
+                self.assertLess(seconds - last_seen, 25, "stuck out of sight")
+                seen = [x for x in world.enemies if x.sees_player and x.rising <= 0]
+                if seen:
+                    near = [x for x in seen if x is not e and hypot(x.pos[0] - p.pos[0], x.pos[2] - p.pos[2]) < 5]
+                    if near or e not in seen:
+                        t = (near or seen)[0]
+                        aim_at(world, (t.pos[0], t.spec.scale, t.pos[2]))
+                    elif boss.exposed:
+                        aim_at(world, boss.place(LAMP))
+                    elif boss.arms:
+                        aim_at(world, boss.place(ARMS[next(iter(boss.arms))][0]))
+                    else:
+                        aim_at(world, (e.pos[0], 2, e.pos[2]))
+                if world.weapon.ammo == 0 and world.weapon.reserve == 0:
+                    world.select(2 if world.current == 1 else 0)
+                fire = bool(seen)
+                world.step(DT, Controls(fire=fire, fire_pressed=fire and int(seconds * 60) % 14 == 0))
+                self.assertLess(max(abs(e.pos[0]), abs(e.pos[2])), arena.HALF)
+            self.assertIsNone(world.boss, f"seed {seed}")
+            self.assertTrue(all(world.lamps) and world.power)
+            print(f"\n  giant fight {seed}: {seconds:.0f}s, {taken:.0f} damage standing still, {sorted(states)}", end="")
+
+
 class PresenceTests(unittest.TestCase):
     def test_direction_as_heard(self):
         player = World(seed=1).player
@@ -245,7 +392,7 @@ class PresenceTests(unittest.TestCase):
         steps, whispers = [], []
 
         class Recorder:
-            def footstep(self, *args, drag):
+            def footstep(self, *args, drag, heavy):
                 steps.append(drag)
 
             def whisper(self, *args):
