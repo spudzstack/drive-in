@@ -104,6 +104,32 @@ class WeaponTests(unittest.TestCase):
             world.step(DT, Controls())
         self.assertEqual((world.weapon.ammo, world.weapon.reserve), (22, 0))
 
+    def test_aiming_is_steadier_but_slower(self):
+        hip, aimed = quiet_world(), quiet_world()
+        for world, aim in ((hip, False), (aimed, True)):
+            world.select(1)
+            for _ in range(30):
+                world.step(DT, Controls(right=1, sprint=True, aim=aim))
+        self.assertEqual((hip.sights, aimed.sights), (0, 1))
+        self.assertLess(aimed.spread(), hip.spread() * 0.5)
+        self.assertLess(aimed.player.vel[0], hip.player.vel[0] * 0.7)
+
+    def test_reloading_and_switching_lower_the_sights(self):
+        world = quiet_world()
+        world.weapon.ammo = 1
+        for _ in range(20):
+            world.step(DT, Controls(aim=True))
+        self.assertEqual(world.sights, 1)
+        world.reload()
+        for _ in range(20):
+            world.step(DT, Controls(aim=True))
+        self.assertEqual(world.sights, 0)
+        for _ in range(int(1.2 / DT)):
+            world.step(DT, Controls(aim=True))
+        self.assertEqual(world.sights, 1)  # Comes back up after the reload
+        world.select(1)
+        self.assertEqual(world.sights, 0)
+
     def test_only_automatic_weapons_repeat_while_held(self):
         for slot, expected in ((0, 1), (1, 5)):
             world = quiet_world()

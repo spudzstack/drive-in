@@ -16,6 +16,8 @@ class WeaponSpec:
     kick: float  # radians of recoil per shot
     automatic: bool
     ammo_drop: int = 0
+    zoom: float = 1.25  # magnification when aiming down sights
+    aimed_spread: float = 0.3  # share of the spread that is left when aiming
 
 
 @dataclass(frozen=True)
@@ -35,8 +37,8 @@ class EnemySpec:
 
 WEAPONS = {
     "pistol": WeaponSpec("Pistol", 26, 1, 0.17, 12, None, 1.0, 0.006, 0.018, False),
-    "rifle": WeaponSpec("Rifle", 19, 1, 0.095, 30, 120, 1.7, 0.014, 0.011, True, 30),
-    "shotgun": WeaponSpec("Shotgun", 13, 9, 0.8, 6, 24, 2.0, 0.055, 0.05, False, 6),
+    "rifle": WeaponSpec("Rifle", 19, 1, 0.095, 30, 120, 1.7, 0.014, 0.011, True, 30, zoom=1.5),
+    "shotgun": WeaponSpec("Shotgun", 13, 9, 0.8, 6, 24, 2.0, 0.055, 0.05, False, 6, zoom=1.2, aimed_spread=0.7),
 }
 
 ENEMIES = {
@@ -51,6 +53,8 @@ PLAYER_HEIGHT = 1.75
 EYE_HEIGHT = 1.6
 WALK_SPEED = 6.0
 SPRINT_SPEED = 8.8
+AIM_SPEED = 0.55  # share of walking speed kept when aiming
+AIM_TIME = 0.16  # seconds to raise the sights
 JUMP_SPEED = 7.6
 GRAVITY = 22.0
 HEADSHOT = 2.0

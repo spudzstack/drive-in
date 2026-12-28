@@ -60,6 +60,7 @@ class Hud:
             hint = "Press R to reload"
         self.text("hint", hint)
         gap = 5 + world.spread() * 420
+        self.style("crosshair", "opacity", f"{max(0, 1 - world.sights * 1.6):.1f}")
         self.style("crosshair", "--gap", f"{gap:.0f}px")
 
     def hit(self, killed, head):
@@ -76,9 +77,9 @@ class Hud:
         self.text("banner", text)
         self.flash("banner", seconds)
 
-    def feed(self, text):
+    def feed(self, text, seconds=1.3):
         self.text("feed", text)
-        self.flash("feed", 1.3)
+        self.flash("feed", seconds)
 
     def menu(self, title, text, button, restart=False):
         self.text("menu-title", title)

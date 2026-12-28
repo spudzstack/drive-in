@@ -23,14 +23,18 @@ Open http://localhost:8000. Opening `index.html` directly as a file will not wor
 
 | Action | Input |
 | --- | --- |
-| Move | W A S D or arrow keys |
-| Aim and fire | Mouse |
+| Move | W A S D |
+| Look | Mouse or arrow keys |
+| Fire | Left click |
+| Aim down sights | Hold right click |
 | Sprint | Shift |
 | Jump | Space |
 | Switch weapon | 1, 2, 3 or mouse wheel |
 | Reload | R |
 | Pause | Esc |
 
+Aiming down sights zooms in, tightens your shots and steadies recoil, but slows you down.
+If the browser can't capture the mouse, move the cursor to the left or right edge to keep turning.
 Headshots do double damage. The pistol never runs out of ammo. Fallen enemies sometimes drop
 health or ammo.
 

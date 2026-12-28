@@ -24,6 +24,7 @@ class Controls:
     right: float = 0  # -1 to 1
     sprint: bool = False
     jump: bool = False
+    aim: bool = False  # aiming down sights
     fire: bool = False  # trigger held
     fire_pressed: bool = False  # trigger pulled since the last step
 
@@ -119,6 +120,7 @@ class World:
         self.current = 0
         self.fire_timer = 0
         self.reload_timer = 0
+        self.sights = 0  # 0 at the hip, 1 fully aimed
         self.enemies = []
         self.bolts = []
         self.pickups = []
@@ -146,6 +148,7 @@ class World:
     def step(self, dt, controls):
         if self.over:
             return
+        self._update_sights(dt, controls)
         self._move_player(dt, controls)
         self._update_weapon(dt, controls)
         self._update_waves(dt)
@@ -158,11 +161,19 @@ class World:
 
     # ---- player ---------------------------------------------------------
 
+    def _update_sights(self, dt, c):
+        change = dt / cfg.AIM_TIME
+        if c.aim and self.reload_timer <= 0:
+            self.sights = min(1, self.sights + change)
+        else:
+            self.sights = max(0, self.sights - change)
+
     def _move_player(self, dt, c):
         p = self.player
         length = max(1, hypot(c.forward, c.right))
-        sprinting = c.sprint and c.forward > 0 and not c.fire
+        sprinting = c.sprint and c.forward > 0 and not c.fire and not c.aim
         speed = (cfg.SPRINT_SPEED if sprinting else cfg.WALK_SPEED) / length
+        speed *= 1 - (1 - cfg.AIM_SPEED) * self.sights
         s, k = sin(p.yaw), cos(p.yaw)
         target_x = (-s * c.forward + k * c.right) * speed
         target_z = (-k * c.forward - s * c.right) * speed
@@ -195,6 +206,7 @@ class World:
         if 0 <= index < len(self.weapons) and index != self.current:
             self.current = index
             self.reload_timer = 0
+            self.sights = 0
             self.fire_timer = 0.25
             self.emit("select", self.weapon.id)
 
@@ -208,7 +220,8 @@ class World:
     def spread(self):
         moving = hypot(self.player.vel[0], self.player.vel[2]) / cfg.WALK_SPEED
         factor = 1 + 0.8 * min(moving, 1.5) + (0 if self.player.grounded else 1.5)
-        return self.weapon.spec.spread * factor + self.player.recoil * 0.25
+        steadier = 1 - (1 - self.weapon.spec.aimed_spread) * self.sights
+        return (self.weapon.spec.spread * factor + self.player.recoil * 0.25) * steadier
 
     def _update_weapon(self, dt, c):
         w = self.weapon
@@ -253,7 +266,7 @@ class World:
                 entry = totals.setdefault(enemy.id, [enemy, 0, False])
                 entry[1] += spec.damage * (cfg.HEADSHOT if head else 1)
                 entry[2] = entry[2] or head
-        self.player.recoil += spec.kick
+        self.player.recoil += spec.kick * (1 - 0.3 * self.sights)
         self.emit("shot", w.id, impacts)
         for enemy, damage, head in totals.values():
             self._damage_enemy(enemy, damage, head)

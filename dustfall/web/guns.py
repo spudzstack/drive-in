@@ -98,6 +98,7 @@ def rifle(b, action):
     b.rounded("hard", BLACK, (0.026, 0.02, 0.05), (0, 0.092, -0.03), bevel=0.003)
     b.tube("hard", BLACK, 0.0185, 0.0158, 0.06, (0, 0.119, -0.03))
     b.barrel("hard", STEEL, 0.007, 0.02, 0.036, 0.119, 0.02, 10)
+    b.ball("glow", "#ff2010", (0.0007, 0.0007, 0.0007), (0, 0.119, -0.03), detail=8)
 
     action.box("hard", "#a3a7ab", (0.0015, 0.013, 0.05), (0.0182, 0.053, -0.044))
     action.rounded("hard", STEEL, (0.05, 0.006, 0.012), (0, 0.066, 0.078), bevel=0.002)
@@ -187,6 +188,9 @@ class ViewModel:
     # Where the grip sits, relative to the camera
     HOLD = {"pistol": (0.085, -0.125, -0.47), "rifle": (0.105, -0.165, -0.3), "shotgun": (0.105, -0.145, -0.34)}
 
+    # The same when aiming, with the sights on the centre of the screen: (height, distance, pitch)
+    AIM = {"pistol": (-0.0575, -0.36, 0), "rifle": (-0.119, -0.15, 0), "shotgun": (-0.073, -0.3, 0.0237)}
+
     def __init__(self, surfaces):
         self.scene = three.Scene.new()
         self.camera = three.PerspectiveCamera.new(55, 1, 0.01, 10)
@@ -252,22 +256,29 @@ class ViewModel:
         length = 0.036 if self.current == "pistol" else 0.03
         return length * max(0, 1 - t / 0.09)
 
-    def update(self, dt, speed, grounded, reloading):
+    def update(self, dt, speed, grounded, reloading, sights):
         self.since_shot += dt
         self.kick -= self.kick * min(1, 12 * dt)
         self.lower += (0 - self.lower) * min(1, 10 * dt)
         self.reload_tilt += ((1 if reloading else 0) - self.reload_tilt) * min(1, 9 * dt)
         if grounded:
             self.bob += dt * speed * 1.5
-        sway = min(speed / 6, 1.4) * 0.009
+        s = sights * sights * (3 - 2 * sights)  # Ease in and out
+        hip = 1 - s
+        sway = min(speed / 6, 1.4) * 0.009 * (1 - 0.9 * s)
         x, y, z = self.HOLD[self.current]
+        aim_y, aim_z, aim_pitch = self.AIM[self.current]
+        x, y, z = x * hip, y * hip + aim_y * s, z * hip + aim_z * s
         tilt = self.reload_tilt
         self.holder.position.set(
             x + sin(self.bob) * sway,
             y - abs(sin(self.bob)) * sway - self.lower * 0.2 - tilt * 0.05,
             z + self.kick * 0.045,
         )
-        self.holder.rotation.set(self.kick * 0.07 - self.lower * 0.7 + tilt * 0.25, 0.05 + tilt * 0.2, -tilt * 0.5)
+        self.holder.rotation.set(
+            self.kick * 0.07 * (1 - 0.85 * s) - self.lower * 0.7 + tilt * 0.25 + aim_pitch * s,
+            0.05 * hip + tilt * 0.2, -tilt * 0.5)
+        self.flash.scale.setScalar(1 - 0.5 * s)
         self.actions[self.current].position.z = self._action_travel()
         self.flash_time -= dt
         self.flash.visible = self.flash_time > 0

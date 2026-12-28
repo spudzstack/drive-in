@@ -1,6 +1,6 @@
 """Connects the simulation to the browser: input, frame loop and events."""
 
-from math import cos, hypot, sin
+from math import atan, cos, degrees, hypot, radians, sin, tan
 
 from pyodide.ffi import create_proxy
 
@@ -17,6 +17,10 @@ from .models import Models
 GAME_KEYS = {"KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
              "Space", "ShiftLeft", "ShiftRight", "KeyR", "Digit1", "Digit2", "Digit3"}
 LOOK_SPEED = 0.0022
+FIELD_OF_VIEW = 78
+KEY_TURN_SPEED = 2.2  # radians per second with the arrow keys
+EDGE_TURN_SPEED = 3.2  # and at the edge of the window, when the mouse is not captured
+EDGE_ZONE = 0.2  # share of the window's width
 DUST, CLOTH, FIRE = (0.36, 0.2, 0.12), (0.12, 0.1, 0.07), (1, 0.6, 0.2)
 MAX_BODIES = 8
 
@@ -43,7 +47,7 @@ class App:
         self.renderer.shadowMap.enabled = True
         self.renderer.autoClear = False
         self.scene = three.Scene.new()
-        self.camera = three.PerspectiveCamera.new(78, 1, 0.05, 600)
+        self.camera = three.PerspectiveCamera.new(FIELD_OF_VIEW, 1, 0.05, 600)
         self.camera.rotation.order = "YXZ"
         scenery.build(self.scene)
         self.muzzle_light = three.PointLight.new("#ffc070", 0, 12)
@@ -60,8 +64,11 @@ class App:
         self.keys = set()
         self.trigger = False
         self.trigger_pulled = False
+        self.aiming = False
         self.playing = False
         self.lock_works = False  # Has mouse capture ever succeeded?
+        self.pointer = 0.5  # Horizontal cursor position, 0 to 1
+        self.edge_turning = False
         self.last_time = None
         self.views = {}  # simulation id -> SoldierView or mesh
         self.bodies = []  # Soldiers playing their death animation
@@ -91,6 +98,7 @@ class App:
         on(window, "blur", lambda _e: self.pause())
         on(document, "mousemove", self.on_mouse_move)
         on(document, "pointerlockchange", self.on_lock_change)
+        on(document, "pointerlockerror", self.on_lock_error)
         on(self.canvas, "mousedown", self.on_mouse_down)
         on(window, "mouseup", self.on_mouse_up)
         on(self.canvas, "contextmenu", lambda e: e.preventDefault())
@@ -129,19 +137,41 @@ class App:
 
     def on_mouse_move(self, e):
         if self.playing:
-            k = LOOK_SPEED * self.sensitivity
+            k = LOOK_SPEED * self.sensitivity / self.zoom()  # Finer control when zoomed in
             self.world.player.turn(-e.movementX * k, -e.movementY * k)
+            self.pointer = e.clientX / max(1, window.innerWidth)
+            if EDGE_ZONE < self.pointer < 1 - EDGE_ZONE:
+                self.edge_turning = True  # Not before, as Start is near the left edge
+
+    def turn_without_mouse(self, dt):
+        """Arrow keys, plus the window edges while the cursor cannot be captured."""
+        k = self.keys
+        right = ("ArrowRight" in k) - ("ArrowLeft" in k)
+        up = ("ArrowUp" in k) - ("ArrowDown" in k)
+        yaw = right * KEY_TURN_SPEED
+        if self.edge_turning and not document.pointerLockElement:
+            depth = max(EDGE_ZONE - self.pointer, self.pointer - (1 - EDGE_ZONE), 0) / EDGE_ZONE
+            side = 1 if self.pointer > 0.5 else -1
+            yaw += side * min(1, depth) * EDGE_TURN_SPEED * self.sensitivity
+        if yaw or up:
+            scale = dt / self.zoom()
+            self.world.player.turn(-yaw * scale, up * KEY_TURN_SPEED * 0.6 * scale)
 
     def on_mouse_down(self, e):
-        if not self.playing or e.button != 0:
+        if not self.playing:
             return
-        self.trigger = self.trigger_pulled = True
+        if e.button == 0:
+            self.trigger = self.trigger_pulled = True
+        elif e.button == 2:
+            self.aiming = True
         if not document.pointerLockElement:
             self.capture_mouse()
 
     def on_mouse_up(self, e):
         if e.button == 0:
             self.trigger = False
+        elif e.button == 2:
+            self.aiming = False
 
     def on_wheel(self, e):
         if self.playing and e.deltaY:
@@ -154,9 +184,13 @@ class App:
         elif self.lock_works:
             self.pause()
 
+    def on_lock_error(self, _e):
+        if self.playing:
+            self.hud.feed("Mouse not captured. Move it to the edge, or use the arrow keys, to keep turning", 6)
+
     def capture_mouse(self):
-        # If the browser refuses, the game still plays with an uncaptured mouse,
-        # and the next click on the game tries again.
+        # If the browser refuses, `turn_without_mouse` takes over and the next click
+        # on the game tries again.
         try:
             request = self.canvas.requestPointerLock()
             if request:
@@ -172,12 +206,13 @@ class App:
         self.audio.unlock()
         self.hud.hide_menu()
         self.playing = True
+        self.edge_turning = False
         self.capture_mouse()
 
     def _stop(self):
         self.playing = False
         self.keys.clear()
-        self.trigger = self.trigger_pulled = False
+        self.trigger = self.trigger_pulled = self.aiming = False
 
     def pause(self):
         if self.playing:
@@ -213,10 +248,11 @@ class App:
     def controls(self):
         k = self.keys
         c = Controls(
-            forward=bool(k & {"KeyW", "ArrowUp"}) - bool(k & {"KeyS", "ArrowDown"}),
-            right=bool(k & {"KeyD", "ArrowRight"}) - bool(k & {"KeyA", "ArrowLeft"}),
+            forward=("KeyW" in k) - ("KeyS" in k),
+            right=("KeyD" in k) - ("KeyA" in k),
             sprint=bool(k & {"ShiftLeft", "ShiftRight"}),
             jump="Space" in k,
+            aim=self.aiming,
             fire=self.trigger,
             fire_pressed=self.trigger_pulled,
         )
@@ -228,6 +264,7 @@ class App:
         dt = 0 if self.last_time is None else min((now - self.last_time) / 1000, 0.05)
         self.last_time = now
         if self.playing:
+            self.turn_without_mouse(dt)
             self.world.step(dt, self.controls())
             self.handle_events()
             self.sync(dt)
@@ -240,13 +277,20 @@ class App:
             self.renderer.clearDepth()
             self.renderer.render(self.view_model.scene, self.view_model.camera)
 
+    def zoom(self):
+        return 1 + (self.world.weapon.spec.zoom - 1) * self.world.sights
+
     def place_camera(self, dt):
+        fov = degrees(2 * atan(tan(radians(FIELD_OF_VIEW / 2)) / self.zoom()))
+        if abs(fov - self.camera.fov) > 0.01:
+            self.camera.fov = fov
+            self.camera.updateProjectionMatrix()
         p = self.world.player
         self.camera.position.set(p.pos[0], p.pos[1] + EYE_HEIGHT, p.pos[2])
         self.camera.rotation.set(min(p.pitch + p.recoil, 1.55), p.yaw, 0)
         if self.playing:
             self.view_model.update(dt, hypot(p.vel[0], p.vel[2]), p.grounded,
-                                   self.world.reload_timer > 0)
+                                   self.world.reload_timer > 0, self.world.sights)
             self.muzzle_light.intensity = 25 if self.view_model.flash_time > 0 else 0
 
     def sync(self, dt):
@@ -296,8 +340,9 @@ class App:
         p = self.world.player
         x, y, z = p.eye
         dx, dy, dz = p.aim()
-        rx, rz = cos(p.yaw), -sin(p.yaw)
-        muzzle = (x + dx * 0.9 + rx * 0.22, y + dy * 0.9 - 0.16, z + dz * 0.9 + rz * 0.22)
+        hip = 1 - self.world.sights
+        rx, rz = cos(p.yaw) * 0.22 * hip, -sin(p.yaw) * 0.22 * hip
+        muzzle = (x + dx * 0.9 + rx, y + dy * 0.9 - 0.05 - 0.11 * hip, z + dz * 0.9 + rz)
         self.muzzle_light.position.set(*muzzle)
         few = len(impacts) > 1
         for end, hit_enemy in impacts:
