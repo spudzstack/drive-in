@@ -58,6 +58,13 @@ def save_number(key, value):
         pass
 
 
+def apple_graphics(renderer):
+    """Baked reflections can come out as garbage here: an iPhone 17 Pro Max drew neon white and green models."""
+    gl = renderer.getContext()
+    info = gl.getExtension("WEBGL_debug_renderer_info")
+    return "Apple" in str(gl.getParameter(info.UNMASKED_RENDERER_WEBGL if info else gl.RENDERER))
+
+
 class App:
     def __init__(self):
         self.canvas = element("game")
@@ -76,7 +83,7 @@ class App:
         self.muzzle_light = three.PointLight.new("#ffc070", 0, 12)
         self.scene.add(self.muzzle_light)
 
-        self.models = Models(self.renderer)
+        self.models = Models(self.renderer, reflective=not phone and not apple_graphics(self.renderer))
         front = cinema.build(self.models.surfaces)
         self.lights = scenery.build(self.scene, self.models.surfaces, front.clone(), 1024 if phone else 2048)
         self.flashlight = three.SpotLight.new(

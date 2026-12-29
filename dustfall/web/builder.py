@@ -77,13 +77,21 @@ def _paint_wear(ctx, s):
 class Surfaces:
     """Materials shared by every gun and character."""
 
-    def __init__(self, renderer):
-        env = self._reflections(renderer)
+    def __init__(self, renderer, reflective=True):
+        env = self._reflections(renderer) if reflective else None
         weave = _canvas_texture(64, _paint_weave, 16, False)
         wear = _canvas_texture(256, _paint_wear, 4, False)
 
         def standard(**options):
-            return three.MeshStandardMaterial.new(js(vertexColors=True, envMap=env, **options))
+            if env:
+                options["envMap"] = env
+            else:  # Make up for the light that the reflections would have added
+                options["metalness"] = options.get("metalness", 0) * 0.45
+                del options["envMapIntensity"]
+            material = three.MeshStandardMaterial.new(js(vertexColors=True, **options))
+            if not env:
+                material.color.setScalar(1.25)
+            return material
 
         self.materials = {
             "soft": standard(map=_canvas_texture(512, _paint_camo, 2.4, True), bumpMap=weave,

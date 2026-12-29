@@ -9,8 +9,8 @@ from .zombies import ACID, DETAIL, LOOKS, ZombieView, prototype
 
 
 class Models:
-    def __init__(self, renderer):
-        self.surfaces = Surfaces(renderer)
+    def __init__(self, renderer, reflective=True):
+        self.surfaces = Surfaces(renderer, reflective)
         self.zombies = {
             kind: [
                 prototype(kind, look, self.surfaces, dress=giant.dress if kind == "projectionist" else None)
