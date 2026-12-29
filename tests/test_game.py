@@ -8,7 +8,7 @@ from dustfall.navigation import FlowField
 from dustfall.physics import make_box, move_body, overlaps, ray_box, ray_sphere, resolve_circle
 from dustfall.projectionist import ARMS, LAMP
 from dustfall.web.presence import Presence, bearing
-from dustfall.web.quality import LOWEST, Quality
+from dustfall.web.quality import HIGHEST, LOWEST, Quality
 from dustfall.simulation import Controls, World
 
 DT = 1 / 60
@@ -81,9 +81,31 @@ class QualityTests(unittest.TestCase):
         self.play(quality, 25, lambda ratio: 1 / 30)
         self.assertEqual(quality.ratio, 1.5)
 
-    def test_smooth_games_are_left_alone(self):
-        quality = Quality(1.5, self.fail)
-        self.play(quality, 10, lambda ratio: 1 / 60)
+    def test_fast_phones_get_a_sharper_picture(self):
+        for screen, expected in ((3, HIGHEST), (2, 2), (1, 1.5)):
+            quality = Quality(1.5, lambda ratio: None, screen)
+            self.play(quality, 20, lambda ratio: 1 / 60)
+            self.assertEqual(quality.ratio, expected)
+
+    def test_a_step_too_far_is_taken_back_once_and_for_all(self):
+        changes = []
+        quality = Quality(1.5, changes.append)
+        self.play(quality, 60, lambda ratio: max(1 / 60, 0.004 * ratio ** 2))  # 2.5 is too much
+        self.assertEqual(changes, [2.0, 2.5, 2.0])
+
+    def test_hiccups_do_not_soften_the_picture(self):
+        quality = Quality(1.5, lambda ratio: None)
+        for _ in range(8):
+            self.play(quality, 1.6, lambda ratio: 1 / 60)
+            quality.frame(0.2)
+            quality.frame(0.15)
+        self.assertEqual(quality.ratio, HIGHEST)
+
+    def test_a_phone_that_gets_hot_settles_lower(self):
+        quality = Quality(1.5, lambda ratio: None)
+        self.play(quality, 20, lambda ratio: 1 / 60)
+        self.play(quality, 60, lambda ratio: max(1 / 60, 0.007 * ratio ** 2))
+        self.assertEqual(quality.ratio, HIGHEST * 0.7)
 
 
 class PhysicsTests(unittest.TestCase):

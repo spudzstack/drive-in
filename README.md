@@ -85,7 +85,7 @@ Add `?wave=5` or `?wave=10` to the address to practise a fight. Practice runs do
 | `dustfall/physics.py`, `navigation.py` | Collision, ray casts and enemy pathfinding |
 | `dustfall/assist.py` | Aim help for touch screens |
 | `dustfall/web/` | Drawing, sound, HUD and input |
-| `dustfall/web/touch.py`, `quality.py` | On-screen controls, and drawing fewer pixels on slow phones |
+| `dustfall/web/touch.py`, `quality.py` | On-screen controls, and matching the resolution to the phone |
 | `pyscript.toml` | Python files and libraries the browser loads. Add new modules here. |
 
 ## Test

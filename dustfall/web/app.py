@@ -65,7 +65,7 @@ class App:
         phone = touch_first()
         ratio = min(window.devicePixelRatio, 1.5 if phone else 2)
         self.renderer.setPixelRatio(ratio)
-        self.quality = Quality(ratio, self.renderer.setPixelRatio) if phone else None
+        self.quality = Quality(ratio, self.renderer.setPixelRatio, window.devicePixelRatio) if phone else None
         self.renderer.shadowMap.enabled = True
         self.renderer.shadowMap.autoUpdate = not phone  # Phones redraw shadows every other frame
         self.renderer.autoClear = False
@@ -306,6 +306,8 @@ class App:
         self.on_title = False
         self.playing = True
         self.edge_turning = False
+        if self.quality:
+            self.quality.begin()
         self.touch.show(self.touching)
         if self.touching:
             fill_screen()
