@@ -3,10 +3,12 @@ import unittest
 from math import atan2, hypot, inf, pi
 
 from dustfall import arena, config as cfg
+from dustfall.assist import aim_help
 from dustfall.navigation import FlowField
 from dustfall.physics import make_box, move_body, overlaps, ray_box, ray_sphere, resolve_circle
 from dustfall.projectionist import ARMS, LAMP
 from dustfall.web.presence import Presence, bearing
+from dustfall.web.quality import LOWEST, Quality
 from dustfall.simulation import Controls, World
 
 DT = 1 / 60
@@ -25,6 +27,63 @@ def quiet_world():
     world = World(seed=1)
     world.break_timer = inf
     return world
+
+
+class AimHelpTests(unittest.TestCase):
+    def setUp(self):
+        self.world = quiet_world()
+        self.world.boxes = []
+        self.world.player.pos[:] = [0, 0, 0]
+        self.enemy = self.world.spawn("walker", (0, -8))
+        self.enemy.rising = 0
+
+    def settle(self, yaw, pitch=0.0):
+        p = self.world.player
+        p.yaw, p.pitch = yaw, pitch
+        for _ in range(120):
+            d_yaw, d_pitch, self.look_speed = aim_help(self.world, DT)
+            p.turn(d_yaw, d_pitch)
+        return p.yaw, p.pitch
+
+    def test_near_misses_drift_onto_the_zombie_from_either_side(self):
+        for yaw in (0.08, -0.08, 2 * pi + 0.08):
+            settled, _ = self.settle(yaw)
+            self.assertAlmostEqual(settled % (2 * pi), 0 if settled >= 0 else 2 * pi, delta=0.01)
+            self.assertLess(self.look_speed, 1)
+
+    def test_height_is_left_to_the_player_between_waist_and_head(self):
+        self.assertEqual(self.settle(0, -0.02)[1], -0.02)
+        self.assertLess(self.settle(0, 0.1)[1], 0.03)
+
+    def test_no_help_when_aiming_elsewhere_or_through_walls(self):
+        self.assertEqual(self.settle(0.6)[0], 0.6)
+        self.world.boxes = [make_box(0, -4, 6, 1, 4)]
+        self.assertEqual(self.settle(0.08)[0], 0.08)
+
+
+class QualityTests(unittest.TestCase):
+    @staticmethod
+    def play(quality, seconds, frame_time):
+        elapsed = 0
+        while elapsed < seconds:
+            dt = frame_time(quality.ratio)
+            quality.frame(dt)
+            elapsed += dt
+
+    def test_slow_drawing_lowers_the_resolution_until_it_is_smooth(self):
+        quality = Quality(1.5, lambda ratio: None)
+        self.play(quality, 20, lambda ratio: 0.02 * ratio ** 2)
+        self.assertLess(quality.ratio, 1.5)
+        self.assertGreater(quality.ratio, LOWEST)
+
+    def test_a_capped_frame_rate_keeps_the_picture_sharp(self):
+        quality = Quality(1.5, lambda ratio: None)
+        self.play(quality, 25, lambda ratio: 1 / 30)
+        self.assertEqual(quality.ratio, 1.5)
+
+    def test_smooth_games_are_left_alone(self):
+        quality = Quality(1.5, self.fail)
+        self.play(quality, 10, lambda ratio: 1 / 60)
 
 
 class PhysicsTests(unittest.TestCase):

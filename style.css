@@ -7,7 +7,8 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; overflow: hidden; }
+body { margin: 0; overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body:not(.touch) .touch-only, .touch .key-only { display: none; }
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; user-select: none; text-shadow: 0 1px 3px rgb(0 0 0 / .65); }
@@ -89,7 +90,78 @@ input[type=range]:focus-visible { outline: 2px solid #4be81a; outline-offset: 3p
 #best b { margin-left: 10px; color: #4be81a; font-variant-numeric: tabular-nums; }
 #menu footer { position: fixed; inset: auto 0 0; display: flex; gap: 26px; padding: 12px clamp(20px, 6.5vw, 110px); font-size: 17px; background: #000; border-top: 1px solid rgb(255 255 255 / .22); }
 kbd { font: inherit; font-size: 14px; font-weight: 700; padding: 1px 7px; margin-right: 3px; color: #000; background: #e8e6e0; border-radius: 4px; }
-.touch-note { display: none; color: #ffd36b; }
-@media (hover: none) and (pointer: coarse) { .touch-note { display: block; } }
+#turn-note { margin: 14px 0 0; color: #ffd36b; }
+@media (orientation: landscape) { #turn-note { display: none; } }
+
+/* Phones and tablets. The safe areas keep clear of notches and the home bar. */
+#touch { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  --l: env(safe-area-inset-left, 0px); --r: env(safe-area-inset-right, 0px); --b: env(safe-area-inset-bottom, 0px); --t: env(safe-area-inset-top, 0px); }
+#touch button {
+  position: absolute; display: grid; place-items: center; width: 60px; height: 60px; padding: 0; border-radius: 50%;
+  font: inherit; font-size: 15px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000;
+  background: rgb(8 14 18 / .42); border: 2px solid rgb(255 255 255 / .42); touch-action: none; user-select: none; -webkit-user-select: none;
+}
+#touch button.down { background: rgb(255 255 255 / .32); }
+#touch button.on { border-color: #4be81a; background: rgb(50 160 15 / .5); }
+#touch [data-action=fire] { right: calc(22px + var(--r)); bottom: calc(58px + var(--b)); width: 92px; height: 92px; font-size: 19px; background: rgb(200 20 28 / .45); }
+#touch [data-action=fire].down { background: rgb(240 40 45 / .75); }
+#touch [data-action=aim] { right: calc(126px + var(--r)); bottom: calc(92px + var(--b)); width: 66px; height: 66px; }
+#touch [data-action=jump] { right: calc(120px + var(--r)); bottom: calc(18px + var(--b)); }
+#touch [data-action=reload] { right: calc(98px + var(--r)); bottom: calc(168px + var(--b)); }
+#touch [data-action=swap] { right: calc(22px + var(--r)); bottom: calc(164px + var(--b)); }
+#touch [data-action=pause] { right: calc(12px + var(--r)); top: calc(10px + var(--t)); width: 48px; height: 48px; }
+#touch [data-action=pause]::before { content: ""; width: 14px; height: 16px; border: solid #fff; border-width: 0 5px; }
+#stick { position: absolute; left: calc(92px + var(--l)); bottom: calc(18px + var(--b)); width: 104px; height: 104px; margin-left: -52px;
+  border: 2px solid rgb(255 255 255 / .3); border-radius: 50%; background: rgb(8 14 18 / .25); opacity: .7; pointer-events: none; }
+#stick.held { bottom: auto; margin-top: -52px; opacity: 1; }
+#stick.sprint { border-color: #ffd36b; }
+#knob { position: absolute; inset: 27px; border-radius: 50%; background: rgb(255 255 255 / .55); }
+
+.touch #hud { inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.touch #vignette { position: fixed; }
+/* The aiming marks stay in the middle of the screen, not of the safe area */
+.touch #crosshair, .touch #hitmarker { position: fixed; }
+.touch #damage { position: fixed; }
+.touch .top-left { top: 12px; left: 16px; }
+.touch .top-right { top: 20px; right: 74px; }
+.touch .big { font-size: 28px; }
+.touch .top-left .big, .touch .top-right .big { font-size: 22px; }
+.touch .small { font-size: 15px; margin-top: 2px; }
+.touch .bar { width: 110px; margin-top: 5px; }
+.touch .bottom-left { left: calc(50% - 150px); bottom: 12px; }
+.touch .bottom-right { right: calc(50% - 90px); bottom: 12px; }
+.touch .bottom-right .big .small { font-size: 18px; }
+.touch #boss { top: 12px; width: 36vw; }
+.touch #boss-name { font-size: 18px; }
+.touch #boss .bar { width: 100%; height: 8px; }
+.touch #banner { font-size: 36px; }
+.touch #feed, .touch #hint { font-size: 17px; }
+.touch #hint { bottom: 74px; }
+
+.touch #menu { padding-top: max(3vh, env(safe-area-inset-top, 0px)); padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(clamp(20px, 6.5vw, 110px), calc(env(safe-area-inset-left, 0px) + 14px)); padding-right: calc(20px + env(safe-area-inset-right, 0px)); }
+.touch #menu footer, .touch #item-hint { display: none; }
+.touch .items button { min-height: 44px; }
+.touch input[type=range] { height: 40px; }
+.touch #best { top: calc(14px + env(safe-area-inset-top, 0px)); right: calc(16px + env(safe-area-inset-right, 0px)); font-size: 16px; }
+@media (max-height: 480px) {
+  .touch #logo { width: 260px; margin-left: -16px; }
+  .touch #menu[data-mode=run] h1 { display: none; }
+  .touch #menu-text { margin-bottom: 10px; font-size: 16px; }
+  .touch h2 { font-size: 28px; }
+  .touch .page { padding: 6px 14px 12px; }
+  .touch dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; margin-bottom: 8px; font-size: 15px; }
+  .touch dl div { display: block; padding: 3px 0; }
+  .touch .panel { width: 380px; }
+  .touch #page-main { grid-template-columns: 1fr 1fr; }
+  .touch #play { grid-column: 1 / -1; }
+}
+@media (orientation: portrait) {
+  .touch .bottom-left { left: 16px; bottom: 246px; }
+  .touch .bottom-right { right: 16px; bottom: 246px; }
+  .touch #hint { bottom: 320px; }
+  .touch #best { top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (orientation: portrait) and (max-width: 600px) { .touch #boss { top: 74px; width: 80vw; } }
 .py-error { position: fixed; inset: auto 0 0; z-index: 9; max-height: 40vh; overflow: auto; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

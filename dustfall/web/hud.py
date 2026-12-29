@@ -15,6 +15,7 @@ class Hud:
     def __init__(self):
         self.el = {name: element(name) for name in self.IDS}
         self.shown = {}
+        self.touch = False  # Whether hints should name on-screen buttons
         self.timers = {}
 
     def text(self, name, value):
@@ -61,9 +62,9 @@ class Hud:
         if world.reload_timer > 0:
             hint = "Reloading"
         elif weapon.ammo == 0 and weapon.reserve == 0:
-            hint = "Out of ammo. Press 1 for the pistol"
+            hint = "Out of ammo. Tap Swap" if self.touch else "Out of ammo. Press 1 for the pistol"
         elif weapon.ammo <= weapon.spec.magazine * 0.25 and weapon.reserve != 0:
-            hint = "Press R to reload"
+            hint = "Tap Reload" if self.touch else "Press R to reload"
         self.text("hint", hint)
         gap = 5 + world.spread() * 420
         self.style("crosshair", "opacity", f"{max(0, 1 - world.sights * 1.6):.1f}")

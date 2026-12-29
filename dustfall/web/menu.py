@@ -1,4 +1,4 @@
-"""The title, pause and game-over menus, usable with the mouse or the keyboard."""
+"""The title, pause and game-over menus, usable with a mouse, a keyboard or a finger."""
 
 from . import logo
 from .interop import document, element, on

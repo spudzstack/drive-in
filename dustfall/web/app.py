@@ -6,6 +6,7 @@ from math import atan, cos, degrees, hypot, radians, sin, tan
 from pyodide.ffi import create_proxy
 
 from .. import arena
+from ..assist import aim_help
 from ..config import BEAM_CHARGE, BEAM_TIME, BOSS_EVERY, EYE_HEIGHT
 from ..simulation import Controls, World
 from . import cinema, scenery
@@ -18,12 +19,17 @@ from .guns import ViewModel
 from .menu import Menu
 from .models import Models
 from .presence import Presence
+from .quality import Quality
 from .titlescreen import TitleScreen
+from .touch import Touch, fill_screen, touch_first
 
 GAME_KEYS = {"KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
              "Space", "ShiftLeft", "ShiftRight", "KeyR", "Digit1", "Digit2", "Digit3"}
 LOOK_SPEED = 0.0022
+TOUCH_LOOK_SPEED = 0.0055
 FIELD_OF_VIEW = 78
+NARROWEST_VIEW = 60  # Side to side, when a phone is held upright
+WIDEST_VIEW = 100  # Up and down
 KEY_TURN_SPEED = 2.2  # radians per second with the arrow keys
 EDGE_TURN_SPEED = 3.2  # and at the edge of the window, when the mouse is not captured
 EDGE_ZONE = 0.2  # share of the window's width
@@ -56,18 +62,23 @@ class App:
     def __init__(self):
         self.canvas = element("game")
         self.renderer = three.WebGLRenderer.new(js(canvas=self.canvas, antialias=True))
-        self.renderer.setPixelRatio(min(window.devicePixelRatio, 2))
+        phone = touch_first()
+        ratio = min(window.devicePixelRatio, 1.5 if phone else 2)
+        self.renderer.setPixelRatio(ratio)
+        self.quality = Quality(ratio, self.renderer.setPixelRatio) if phone else None
         self.renderer.shadowMap.enabled = True
+        self.renderer.shadowMap.autoUpdate = not phone  # Phones redraw shadows every other frame
         self.renderer.autoClear = False
         self.scene = three.Scene.new()
         self.camera = three.PerspectiveCamera.new(FIELD_OF_VIEW, 1, 0.05, 600)
+        self.fov = FIELD_OF_VIEW
         self.camera.rotation.order = "YXZ"
         self.muzzle_light = three.PointLight.new("#ffc070", 0, 12)
         self.scene.add(self.muzzle_light)
 
         self.models = Models(self.renderer)
         front = cinema.build(self.models.surfaces)
-        self.lights = scenery.build(self.scene, self.models.surfaces, front.clone())
+        self.lights = scenery.build(self.scene, self.models.surfaces, front.clone(), 1024 if phone else 2048)
         self.flashlight = three.SpotLight.new(
             "#fff1d8", FLASHLIGHT, 40, 0.44, 0.65, 0.5)  # Fades slowly, so close things are not washed out
         self.scene.add(self.flashlight)
@@ -93,8 +104,13 @@ class App:
         self.pointer = 0.5  # Horizontal cursor position, 0 to 1
         self.edge_turning = False
         self.last_time = None
+        self.shadow_turn = False
         self.views = {}  # simulation id -> ZombieView or mesh
         self.bodies = []  # Zombies playing their death animation
+        self.touch = Touch(self.touch_look, self.on_touch_button)
+        self.touch_grip = 1  # Slows looking around while on a target
+        self.touching = False
+        self.use_touch(phone)
         self.title = TitleScreen(self.models.surfaces, front)
         self.menu = Menu(self.play, lambda: self.play(restart=True), self.show_title)
         self.new_game()
@@ -139,6 +155,9 @@ class App:
         on(window, "keydown", self.on_key_down)
         on(window, "keyup", lambda e: self.keys.discard(e.code))
         on(window, "blur", lambda _e: self.pause())
+        on(document, "visibilitychange", lambda _e: self.pause() if document.hidden else None)
+        on(document, "fullscreenchange", lambda _e: None if document.fullscreenElement else self.pause())
+        on(window, "touchstart", lambda _e: self.use_touch(True), passive=True)
         on(document, "mousemove", self.on_mouse_move)
         on(document, "pointerlockchange", self.on_lock_change)
         on(document, "pointerlockerror", self.on_lock_error)
@@ -169,6 +188,7 @@ class App:
         if e.code not in GAME_KEYS or e.ctrlKey or e.metaKey:
             return
         e.preventDefault()
+        self.use_touch(False)
         self.keys.add(e.code)
         if e.repeat:
             return
@@ -177,8 +197,37 @@ class App:
         elif e.code.startswith("Digit"):
             self.world.select(int(e.code[-1]) - 1)
 
+    def use_touch(self, touching):
+        """Switch between on-screen buttons and the keyboard, following whichever was used last."""
+        if touching != self.touching:
+            self.touching = self.hud.touch = touching
+            document.body.classList.toggle("touch", touching)
+            self.touch.reset()
+            self.touch.show(touching and self.playing)
+
+    def touch_look(self, dx, dy):
+        k = TOUCH_LOOK_SPEED * self.sensitivity * self.touch_grip / self.zoom()
+        self.world.player.turn(-dx * k, -dy * k)
+
+    def on_touch_button(self, action):
+        if action == "pause":
+            self.pause()
+        elif action == "aim":
+            self.aiming = not self.aiming
+            self.touch.show_aiming(self.aiming)
+        elif action == "reload":
+            self.world.reload()
+        elif action == "swap":
+            self.world.select((self.world.current + 1) % len(self.world.weapons))
+
+    def assist_aim(self, dt):
+        self.touch_grip = 1
+        if self.touch.looking or self.aiming:
+            yaw, pitch, self.touch_grip = aim_help(self.world, dt)
+            self.world.player.turn(yaw, pitch)
+
     def on_mouse_move(self, e):
-        if self.playing:
+        if self.playing and not self.touching:
             k = LOOK_SPEED * self.sensitivity / self.zoom()  # Finer control when zoomed in
             self.world.player.turn(-e.movementX * k, -e.movementY * k)
             self.pointer = e.clientX / max(1, window.innerWidth)
@@ -200,7 +249,7 @@ class App:
             self.world.player.turn(-yaw * scale, up * KEY_TURN_SPEED * 0.6 * scale)
 
     def on_mouse_down(self, e):
-        if not self.playing:
+        if not self.playing or self.touching:
             return
         if e.button == 0:
             self.trigger = self.trigger_pulled = True
@@ -257,12 +306,19 @@ class App:
         self.on_title = False
         self.playing = True
         self.edge_turning = False
-        self.capture_mouse()
+        self.touch.show(self.touching)
+        if self.touching:
+            fill_screen()
+        else:
+            self.capture_mouse()
 
     def _stop(self):
         self.playing = False
         self.keys.clear()
         self.trigger = self.trigger_pulled = self.aiming = False
+        self.touch.reset()
+        self.touch.show(False)
+        self.touch.show_aiming(False)
 
     def pause(self):
         if self.playing:
@@ -304,28 +360,31 @@ class App:
     def resize(self):
         width, height = max(1, window.innerWidth), max(1, window.innerHeight)
         self.renderer.setSize(width, height, False)
+        upright = degrees(2 * atan(tan(radians(NARROWEST_VIEW / 2)) * height / width))
+        self.fov = self.camera.fov = min(WIDEST_VIEW, max(FIELD_OF_VIEW, upright))
         for camera in (self.camera, self.view_model.camera):
             camera.aspect = width / height
             camera.updateProjectionMatrix()
         self.title.resize(width / height)
 
     def controls(self):
-        k = self.keys
+        k, t = self.keys, self.touch
         c = Controls(
-            forward=("KeyW" in k) - ("KeyS" in k),
-            right=("KeyD" in k) - ("KeyA" in k),
-            sprint=bool(k & {"ShiftLeft", "ShiftRight"}),
-            jump="Space" in k,
+            forward=("KeyW" in k) - ("KeyS" in k) + t.forward,
+            right=("KeyD" in k) - ("KeyA" in k) + t.right,
+            sprint=bool(k & {"ShiftLeft", "ShiftRight"}) or t.sprint,
+            jump="Space" in k or t.holding("jump"),
             aim=self.aiming,
-            fire=self.trigger,
-            fire_pressed=self.trigger_pulled,
+            fire=self.trigger or t.holding("fire"),
+            fire_pressed=t.take_pull() or self.trigger_pulled,
         )
         self.trigger_pulled = False
         return c
 
     def frame(self, now):
         window.requestAnimationFrame(self.frame_proxy)
-        dt = 0 if self.last_time is None else max(0, min((now - self.last_time) / 1000, 0.05))
+        elapsed = 0 if self.last_time is None else max(0, (now - self.last_time) / 1000)
+        dt = min(elapsed, 0.05)
         self.last_time = now
         if self.on_title:
             self.title.update(dt)
@@ -334,6 +393,11 @@ class App:
             return
         if self.playing:
             self.turn_without_mouse(dt)
+            if self.touching:
+                self.assist_aim(dt)
+            if self.quality:
+                self.quality.frame(elapsed)
+                self.renderer.shadowMap.needsUpdate = self.shadow_turn = not self.shadow_turn
             self.world.step(dt, self.controls())
             self.handle_events()
             self.sync(dt)
@@ -357,7 +421,7 @@ class App:
         return 1 + (self.world.weapon.spec.zoom - 1) * self.world.sights
 
     def place_camera(self, dt):
-        fov = degrees(2 * atan(tan(radians(FIELD_OF_VIEW / 2)) / self.zoom()))
+        fov = degrees(2 * atan(tan(radians(self.fov / 2)) / self.zoom()))
         if abs(fov - self.camera.fov) > 0.01:
             self.camera.fov = fov
             self.camera.updateProjectionMatrix()

@@ -161,7 +161,7 @@ class Lights:
             self.board.material = self.boss_signs.get(boss, self.usual_sign)
 
 
-def build(scene, surfaces, cinema):
+def build(scene, surfaces, cinema, shadow_size=2048):
     scene.fog = three.Fog.new("#0b161d", 22, 170)
     moon_position = (-38, 34, -30)
 
@@ -180,7 +180,7 @@ def build(scene, surfaces, cinema):
     moon = three.DirectionalLight.new("#a9c9f2", 1.7)
     moon.position.set(*moon_position)
     moon.castShadow = True
-    moon.shadow.mapSize.set(2048, 2048)
+    moon.shadow.mapSize.set(shadow_size, shadow_size)
     moon.shadow.normalBias = 0.05
     camera = moon.shadow.camera
     camera.left = camera.bottom = -38

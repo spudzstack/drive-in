@@ -2,7 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#04080c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
   <title>Dustfall</title>
   <meta name="description" content="A wave-survival first-person shooter written in Python.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%231a2a31'/><circle cx='16' cy='18' r='9' fill='%23ff8a4a'/><rect y='21' width='32' height='11' fill='%235a3022'/></svg>">
@@ -37,6 +42,16 @@
     </div>
   </div>
 
+  <div id="touch" hidden>
+    <div id="stick"><i id="knob"></i></div>
+    <button data-action="fire" tabindex="-1">Fire</button>
+    <button data-action="aim" id="touch-aim" tabindex="-1">Aim</button>
+    <button data-action="jump" tabindex="-1">Jump</button>
+    <button data-action="reload" tabindex="-1">Reload</button>
+    <button data-action="swap" tabindex="-1">Swap</button>
+    <button data-action="pause" tabindex="-1" aria-label="Pause"></button>
+  </div>
+
   <main id="menu" data-mode="title">
     <div class="panel">
       <h1><span id="logo-text">Dustfall</span><canvas id="logo" aria-hidden="true" hidden></canvas></h1>
@@ -52,7 +67,7 @@
       </nav>
 
       <section id="page-controls" class="page" hidden>
-        <dl>
+        <dl class="key-only">
           <div><dt>Move</dt><dd>W A S D</dd></div>
           <div><dt>Look</dt><dd>Mouse or arrow keys</dd></div>
           <div><dt>Fire</dt><dd>Left click</dd></div>
@@ -63,17 +78,25 @@
           <div><dt>Reload</dt><dd>R</dd></div>
           <div><dt>Pause</dt><dd>Esc</dd></div>
         </dl>
+        <dl class="touch-only">
+          <div><dt>Move</dt><dd>Left thumb</dd></div>
+          <div><dt>Sprint</dt><dd>Push far forward</dd></div>
+          <div><dt>Look</dt><dd>Drag on the right</dd></div>
+          <div><dt>Fire</dt><dd>Hold Fire, drag to aim</dd></div>
+          <div><dt>Aim down sights</dt><dd>Tap Aim</dd></div>
+          <div><dt>Change weapon</dt><dd>Tap Swap</dd></div>
+        </dl>
         <div class="items"><button class="back">Back</button></div>
       </section>
 
       <section id="page-options" class="page" hidden>
-        <label>Mouse speed <input id="sensitivity" type="range" min="0.2" max="3" step="0.1"></label>
+        <label><span class="key-only">Mouse speed</span><span class="touch-only">Look speed</span> <input id="sensitivity" type="range" min="0.2" max="3" step="0.1"></label>
         <label>Volume <input id="volume" type="range" min="0" max="1" step="0.05"></label>
         <div class="items"><button class="back">Back</button></div>
       </section>
 
       <p id="item-hint"></p>
-      <p class="touch-note">Dustfall needs a keyboard and mouse.</p>
+      <p id="turn-note" class="touch-only">Turn your phone sideways for a wider view.</p>
       <noscript>Dustfall needs JavaScript enabled to load Python in the browser.</noscript>
     </div>
     <div id="best" hidden>Best score <b id="best-score"></b></div>

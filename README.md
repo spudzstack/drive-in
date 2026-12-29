@@ -2,7 +2,7 @@
 
 A zombie wave-survival first-person shooter that runs in the browser and is written in Python.
 
-**[Play it in your browser](https://spudzstack.github.io/dustfall/)** (keyboard and mouse needed)
+**[Play it in your browser](https://spudzstack.github.io/dustfall/)** on a computer, iPhone, iPad or Android device
 
 The Python code runs client-side through [PyScript](https://pyscript.net) (CPython compiled to
 WebAssembly). [Three.js](https://threejs.org) does the 3D drawing and is called from Python.
@@ -32,6 +32,20 @@ Open http://localhost:8000. Opening `index.html` directly as a file will not wor
 | Switch weapon | 1, 2, 3 or mouse wheel |
 | Reload | R |
 | Pause | Esc |
+
+On a phone or tablet, on-screen controls appear by themselves:
+
+| Action | Touch |
+| --- | --- |
+| Move | Left thumb, anywhere on the left |
+| Sprint | Push the stick far forward |
+| Look | Drag anywhere on the right |
+| Fire | Hold Fire. Drag while holding to keep aiming |
+| Aim down sights, jump, reload, change weapon | Tap the buttons |
+
+Touch aiming gets a little help near a zombie. Hold the phone sideways for a wider view. Android
+goes full screen when you press Play. On an iPhone, use Share, then Add to Home Screen, and open
+Dustfall from there to play without Safari's bars.
 
 Aiming down sights zooms in, tightens your shots and steadies recoil, but slows you down.
 If the browser can't capture the mouse, move the cursor to the left or right edge to keep turning.
@@ -69,7 +83,9 @@ Add `?wave=5` or `?wave=10` to the address to practise a fight. Practice runs do
 | `dustfall/simulation.py` | Game rules, with no browser code |
 | `dustfall/boss.py`, `usher.py`, `projectionist.py` | How the bosses think |
 | `dustfall/physics.py`, `navigation.py` | Collision, ray casts and enemy pathfinding |
+| `dustfall/assist.py` | Aim help for touch screens |
 | `dustfall/web/` | Drawing, sound, HUD and input |
+| `dustfall/web/touch.py`, `quality.py` | On-screen controls, and drawing fewer pixels on slow phones |
 | `pyscript.toml` | Python files and libraries the browser loads. Add new modules here. |
 
 ## Test
