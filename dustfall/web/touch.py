@@ -8,7 +8,6 @@ from math import hypot
 
 from .interop import document, element, on, window
 
-STICK_RADIUS = 52
 DEAD_ZONE = 0.14
 SPRINT_AT = 1.3  # Pushed this many times further than the stick's edge
 STICK_ZONE = 0.42  # Share of the screen's width
@@ -24,6 +23,7 @@ class Touch:
         self.aim_button = element("touch-aim")
         self.fingers = {}  # touch id -> [role, x, y]
         self.pulled = False
+        self.radius = 1  # Of the stick, in pixels. It is larger on tablets
         self.reset()
         # Handling these ourselves also stops the page from scrolling and zooming
         for name, handler in (("touchstart", self._start), ("touchmove", self._move),
@@ -74,6 +74,7 @@ class Touch:
             elif x < window.innerWidth * STICK_ZONE and not self.holding("stick"):
                 role = "stick"
                 self.origin = (x, y)
+                self.radius = self.stick.offsetWidth / 2
                 self.stick.style.left, self.stick.style.top = f"{x:.0f}px", f"{y:.0f}px"
                 self.stick.classList.add("held")
             else:
@@ -109,14 +110,14 @@ class Touch:
     # ---- stick ----------------------------------------------------------
 
     def _push(self, dx, dy):
-        distance = hypot(dx, dy) / STICK_RADIUS
+        distance = hypot(dx, dy) / self.radius
         if distance < DEAD_ZONE:
             self.forward = self.right = 0
             self.sprint = False
         else:
             strength = min(1, (distance - DEAD_ZONE) / (0.85 - DEAD_ZONE))
-            self.right = dx / STICK_RADIUS / distance * strength
-            self.forward = -dy / STICK_RADIUS / distance * strength
+            self.right = dx / self.radius / distance * strength
+            self.forward = -dy / self.radius / distance * strength
             self.sprint = distance > SPRINT_AT and self.forward > 0.6
         shown = min(1, 1 / distance) if distance else 0
         self.knob.style.transform = f"translate({dx * shown:.0f}px, {dy * shown:.0f}px)"
