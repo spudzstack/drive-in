@@ -35,33 +35,199 @@ class Look:
     bulk: float = 1.0
     sleeves: bool = True
     ribs: bool = False
+    outfit: str = "ragged"  # A key of OUTFITS
+    style: str = "crop"  # A key of HAIR
+    legs: str = "torn"  # torn, jeans, shorts or bare
+    trim: str = "#e2dcc8"  # Collars, aprons, scarves
 
 
+GREASER = "#14110f"
+DENIM = "#2c4468"
+SWIMSUITS = ("#b8432c", "#2b7f86")
+
+# The Saturday night crowd
 LOOKS = {
     "walker": [
+        Look("#6f8f72", "#8f1a1d", DENIM, GREASER, outfit="jacket", style="pompadour", legs="jeans"),
+        Look("#7b9a72", "#d8c48e", "#39455a", GREASER, sleeves=False, outfit="bowling", style="pompadour", legs="jeans", trim="#a3382a"),
+        Look("#78a083", "#d9c9a2", "#d9c9a2", "#22333a", bulk=0.92, sleeves=False, outfit="waitress", style="waves", legs="bare", trim="#a81d20"),
+        Look("#7f9c78", "#a3201f", "#26303f", "#1b1614", bulk=0.9, sleeves=False, outfit="blouse", style="ponytail", legs="shorts", trim="#e2dcc8"),
         Look("#7f8a6c", "#a39a86", "#39455a", ribs=True),
-        Look("#8a8b78", "#7a2f26", "#3b342c", sleeves=False),
-        Look("#6f7d68", "#3f5560", "#54493a", hair=None),
     ],
     "runner": [
-        Look("#93876f", "#4b4f3a", "#2c2f38", bulk=0.9, sleeves=False, ribs=True),
-        Look("#7d8573", "#8b7a3c", "#30343c", bulk=0.9),
+        Look("#8d9a72", "#8d9a72", SWIMSUITS[0], "#3b2a1c", bulk=0.92, sleeves=False, ribs=True, outfit="swimmer", legs="shorts"),
+        Look("#7a9078", "#7a9078", SWIMSUITS[1], "#5a4526", bulk=0.9, sleeves=False, outfit="swimmer", legs="shorts"),
     ],
-    "spitter": [Look("#7c9a55", "#5b5a44", "#3a3a30", hair=None, bulk=1.08, sleeves=False)],
-    "brute": [Look("#6d7466", "#2f2d2c", "#33302b", hair=None, bulk=1.3, sleeves=False, ribs=True)],
+    "spitter": [Look("#7c9a55", "#c9c4b0", "#3a3a30", hair=None, bulk=1.08, sleeves=False, outfit="cook")],
+    "brute": [Look("#66806a", "#1b1a1c", "#2b3a55", GREASER, bulk=1.3, sleeves=False, ribs=True, outfit="vest", style="pompadour", legs="jeans")],
     "usher": [Look("#8d8c7c", "#6d1218", "#17161b", hair=None, bulk=0.88)],
     "projectionist": [Look("#8f8b7a", "#4a4038", "#26211e", hair=None, sleeves=False)],
 }
 
 
+# ---- clothes ------------------------------------------------------------
+
+def _collar(b, color):
+    for side in (-1, 1):
+        b.rounded("cloth", color, (0.085, 0.018, 0.1), (side * 0.07, 0.505, 0.055), (0.5, side * 0.5, -side * 0.45), 0.006)
+
+
+def _jacket(b, o):
+    """An open jacket with its collar up, over a white T-shirt."""
+    b.ball("cloth", "#cfc9b8", (0.085, 0.2, 0.04), (0, 0.3, 0.095))
+    b.ball("matte", WOUND, (0.045, 0.06, 0.02), (0.01, 0.27, 0.125))
+    for side in (-1, 1):
+        b.rounded("cloth", o.shirt, (0.075, 0.34, 0.035), (side * 0.105, 0.29, 0.105), (0, side * 0.45, side * 0.1), 0.014)
+        b.rounded("cloth", o.shirt, (0.085, 0.15, 0.022), (side * 0.088, 0.4, 0.13), (0.1, side * 0.35, side * 0.4), 0.008)
+        b.rounded("cloth", o.shirt, (0.025, 0.11, 0.13), (side * 0.085, 0.545, -0.005), (0, 0, -side * 0.25), 0.01)
+    b.rounded("cloth", o.shirt, (0.16, 0.11, 0.025), (0, 0.55, -0.07), (-0.2, 0, 0), 0.01)
+    b.limb("cloth", "#5c1013", (-0.13, 0.075, 0), (0.13, 0.075, 0), 0.115, 0.115)
+
+
+def _bowling(b, o):
+    """A two-tone bowling shirt that has seen better nights."""
+    for side in (-1, 1):
+        b.rounded("cloth", o.trim, (0.06, 0.36, 0.03), (side * 0.1, 0.27, 0.108), (0, side * 0.4, 0), 0.012)
+        b.rounded("cloth", o.trim, (0.06, 0.36, 0.03), (side * 0.1, 0.27, -0.12), (0, -side * 0.4, 0), 0.012)
+    for i in range(5):
+        b.ball("matte", o.trim, (0.009, 0.009, 0.006), (0, 0.13 + i * 0.075, 0.118 + 0.004 * i), detail=7)
+    b.ball("matte", WOUND, (0.055, 0.045, 0.02), (0.03, 0.2, 0.105))
+    _collar(b, o.trim)
+
+
+def _figure(b, o):
+    """A narrower waist and fuller chest than the men have."""
+    b.ball("cloth", o.shirt, (0.13, 0.09, 0.075), (0, 0.375, 0.075))
+    b.ball("cloth", o.shirt, (0.155, 0.1, 0.12), (0, 0.02, 0))
+
+
+def _waitress(b, o):
+    """A carhop in her uniform, still taking orders."""
+    _figure(b, o)
+    b.limb("cloth", o.shirt, (0, -0.44, 0.015), (0, 0.06, 0), 0.31, 0.135, 20, joints=False)
+    b.limb("cloth", o.trim, (0, -0.445, 0.015), (0, -0.41, 0.015), 0.315, 0.302, 20, joints=False)
+    b.rounded("cloth", o.trim, (0.19, 0.34, 0.02), (0, -0.16, 0.236), (-0.34, 0, 0), 0.008)  # Apron
+    b.rounded("cloth", "#7d1416", (0.1, 0.08, 0.02), (0.02, -0.12, 0.232), (-0.34, 0, 0), 0.006)
+    b.limb("cloth", o.trim, (-0.075, 0.07, 0), (0.075, 0.07, 0), 0.07, 0.07)
+    b.ball("cloth", o.trim, (0.14, 0.04, 0.125), (0, 0.065, 0))
+    for side in (-1, 1):  # Bow at the back
+        b.ball("cloth", o.trim, (0.07, 0.035, 0.02), (side * 0.07, 0.07, -0.135), (0, 0, side * 0.4))
+    b.rounded("matte", "#efe7d0", (0.06, 0.025, 0.008), (-0.075, 0.4, 0.143), (0, -0.3, 0), 0.003)  # Name badge
+    b.ball("matte", WOUND, (0.05, 0.06, 0.02), (0.07, 0.27, 0.1))
+    _collar(b, o.trim)
+    # Cap
+    b.rounded("cloth", o.trim, (0.14, 0.055, 0.06), (0, 0.8, 0.045), (-0.25, 0, 0), 0.015)
+    b.rounded("cloth", "#efe7d0", (0.145, 0.018, 0.064), (0, 0.775, 0.053), (-0.25, 0, 0), 0.006)
+
+
+def _blouse(b, o):
+    """A spotted blouse, knotted at the front."""
+    _figure(b, o)
+    for i in range(13):  # Spots
+        a, y = i * 2.4, 0.12 + (i * 0.618 % 1) * 0.33
+        r = 0.152 if y < 0.3 else 0.178
+        b.ball("matte", o.trim, (0.013, 0.013, 0.006), (sin(a) * r, y, cos(a) * r * (0.72 if cos(a) < 0 else 0.76)), (0, a, 0), detail=6)
+    for side in (-1, 1):
+        b.ball("cloth", o.shirt, (0.05, 0.022, 0.018), (side * 0.045, 0.085, 0.125), (0, 0, side * 0.5))
+    b.ball("matte", WOUND, (0.04, 0.05, 0.02), (-0.06, 0.2, 0.1))
+    _collar(b, o.shirt)
+
+
+def _swimmer(b, o):
+    """Straight from the lake: bare, grey and torn open."""
+    b.ball("cloth", "#e2dcc8", (0.157, 0.022, 0.118), (0, 0.06, 0))
+    for side in (-1, 1):
+        b.ball("matte", o.skin, (0.075, 0.05, 0.03), (side * 0.07, 0.385, 0.092))
+        for i in range(3):
+            b.ball("matte", o.skin, (0.034, 0.024, 0.016), (side * 0.036, 0.16 + i * 0.05, 0.098), detail=8)
+    for i in range(3):  # Claw marks
+        b.limb("matte", WOUND, (-0.13 + i * 0.03, 0.42, 0.11), (-0.09 + i * 0.03, 0.27, 0.118), 0.008, 0.004, 5)
+
+
+def _cook(b, o):
+    """The diner's cook. Do not ask what is in the burgers."""
+    b.rounded("cloth", "#d6d0bd", (0.26, 0.42, 0.02), (0, -0.15, 0.15), (-0.12, 0, 0), 0.008)
+    for i, (x, y) in enumerate(((-0.06, -0.08), (0.07, -0.2), (0.0, -0.28), (-0.09, -0.25))):
+        b.ball("matte", WOUND, (0.03 + i * 0.006, 0.035, 0.006), (x, y, 0.164 - y * 0.12 - 0.02), detail=8)
+    for side in (-1, 1):
+        b.limb("cloth", "#d6d0bd", (side * 0.07, 0.5, 0.05), (side * 0.13, 0.33, 0.13), 0.014, 0.014, 6)
+    b.rounded("cloth", "#e8e2cf", (0.1, 0.085, 0.2), (0, 0.8, 0.03), (-0.12, 0, 0.12), 0.02)  # Paper hat
+    b.box("matte", "#a81d20", (0.104, 0.02, 0.204), (0, 0.785, 0.03), (-0.12, 0, 0.12))
+
+
+def _vest(b, o):
+    """A leather waistcoat and a chain on a very large biker."""
+    for side in (-1, 1):
+        b.rounded("matte", o.shirt, (0.09, 0.36, 0.035), (side * 0.12, 0.28, 0.1), (0, side * 0.5, 0), 0.014)
+        b.ball("hard", STEEL, (0.012, 0.012, 0.008), (side * 0.1, 0.4, 0.137), detail=7)
+        b.ball("hard", STEEL, (0.012, 0.012, 0.008), (side * 0.12, 0.2, 0.132), detail=7)
+    for i in range(7):
+        b.ball("hard", "#a9afb5", (0.017, 0.011, 0.011), (0.06 + i * 0.018, 0.02 - 0.05 * sin(i * pi / 6), 0.125 - i * 0.012), detail=7)
+
+
+OUTFITS = {"jacket": _jacket, "bowling": _bowling, "waitress": _waitress, "blouse": _blouse,
+           "swimmer": _swimmer, "cook": _cook, "vest": _vest}
+
+
+# ---- hair ---------------------------------------------------------------
+
+def _cap(b, o, y, z, cover=0.45):
+    b.ball("matte", o.hair, (0.09, 0.093, 0.103), (0, y + 0.034, z - 0.022), (-0.3, 0, 0), cover=pi * cover)
+
+
+def _crop(b, o, y, z):
+    _cap(b, o, y, z)
+    for i in range(6):
+        x = -0.06 + i * 0.024
+        b.limb("matte", o.hair, (x, y + 0.07, z + 0.04), (x * 1.25, y + 0.045 - 0.012 * (i % 3), z + 0.086), 0.011, 0.004, 5)
+
+
+def _pompadour(b, o, y, z):
+    _cap(b, o, y, z, 0.5)
+    b.ball("matte", o.hair, (0.075, 0.05, 0.07), (0, y + 0.115, z + 0.045), (-0.35, 0, 0))
+    b.ball("matte", o.hair, (0.06, 0.036, 0.04), (0.008, y + 0.13, z + 0.09), (-0.6, 0, 0.1))
+    b.limb("matte", o.hair, (0.03, y + 0.12, z + 0.12), (0.012, y + 0.06, z + 0.108), 0.012, 0.004, 6)  # A loose curl
+    for side in (-1, 1):
+        b.limb("matte", o.hair, (side * 0.082, y + 0.05, z + 0.02), (side * 0.05, y - 0.01, z - 0.1), 0.024, 0.02, 7)
+        b.rounded("matte", o.hair, (0.012, 0.06, 0.024), (side * 0.083, y - 0.005, z + 0.025), bevel=0.004)
+
+
+def _waves(b, o, y, z):
+    _cap(b, o, y, z, 0.55)
+    for side in (-1, 1):
+        for i in range(5):  # Rolling down to the shoulders
+            b.ball("matte", o.hair, (0.036, 0.036, 0.045), (side * (0.078 + 0.012 * sin(i * 1.9)), y + 0.05 - i * 0.043, z - 0.035 - 0.004 * i), detail=10)
+        b.limb("matte", o.hair, (side * 0.02, y + 0.105, z + 0.062), (side * 0.078, y + 0.055, z + 0.05), 0.027, 0.023, 8)
+    b.ball("matte", o.hair, (0.085, 0.115, 0.045), (0, y - 0.045, z - 0.085))
+
+
+def _ponytail(b, o, y, z):
+    _cap(b, o, y, z, 0.52)
+    b.ball("matte", o.hair, (0.05, 0.034, 0.036), (0, y + 0.118, z + 0.058))  # Rolled fringe
+    b.limb("cloth", "#b3201c", (-0.084, y + 0.045, z + 0.01), (0, y + 0.118, z + 0.015), 0.017, 0.02, 7)
+    b.limb("cloth", "#b3201c", (0.084, y + 0.045, z + 0.01), (0, y + 0.118, z + 0.015), 0.017, 0.02, 7)
+    for side in (-1, 1):
+        b.ball("cloth", "#b3201c", (0.032, 0.015, 0.018), (side * 0.028, y + 0.142, z + 0.02), (0, 0, side * 0.6), detail=8)
+    last = (0, y + 0.06, z - 0.115)
+    for i in range(1, 5):
+        spot = (0.012 * sin(i * 2), y + 0.06 - i * 0.052, z - 0.115 - 0.035 * sin(i * 0.9))
+        b.limb("matte", o.hair, last, spot, 0.034 - i * 0.003, 0.031 - i * 0.004, 8)
+        last = spot
+
+
+HAIR = {"crop": _crop, "pompadour": _pompadour, "waves": _waves, "ponytail": _ponytail}
+
+
 def _torso(b, kind, o):
+    top = "matte" if o.outfit == "swimmer" else "cloth"
     b.ball("cloth", o.trousers, (0.16, 0.12, 0.12), (0, 0, 0))
-    b.ball("cloth", o.shirt, (0.145, 0.19, 0.105), (0, 0.17, 0))
-    b.ball("cloth", o.shirt, (0.185, 0.18, 0.125), (0, 0.36, -0.015))
-    b.limb("cloth", o.shirt, (-0.16, 0.45, -0.025), (0.16, 0.45, -0.025), 0.068, 0.068)
-    b.ball("cloth", o.shirt, (0.15, 0.1, 0.09), (0, 0.44, -0.075))  # Hunched back
-    b.rounded("matte", DARK, (0.285, 0.032, 0.2), (0, 0.062, 0), bevel=0.015)
-    for i in range(7):  # Ragged hem
+    b.ball(top, o.shirt, (0.118 if o.outfit in ("waitress", "blouse") else 0.145, 0.19, 0.105), (0, 0.17, 0))
+    b.ball(top, o.shirt, (0.185, 0.18, 0.125), (0, 0.36, -0.015))
+    b.limb(top, o.shirt, (-0.16, 0.45, -0.025), (0.16, 0.45, -0.025), 0.068, 0.068)
+    b.ball(top, o.shirt, (0.15, 0.1, 0.09), (0, 0.44, -0.075))  # Hunched back
+    if o.outfit not in ("swimmer", "waitress", "jacket"):
+        b.rounded("matte", DARK, (0.285, 0.032, 0.2), (0, 0.062, 0), bevel=0.015)
+    for i in range(7 if o.outfit in ("ragged", "bowling", "cook") else 0):  # Ragged hem
         x = -0.13 + i * 0.043
         z = 0.105 - abs(x) * 0.35
         for side in (-1, 1):
@@ -75,7 +241,7 @@ def _torso(b, kind, o):
             y = 0.235 + i * 0.037
             b.limb("matte", BONE, (0.005, y + 0.006, 0.131), (0.07, y, 0.136), 0.0085, 0.0085, 6)
             b.limb("matte", BONE, (0.07, y, 0.136), (0.128, y + 0.014, 0.095), 0.0085, 0.006, 6)
-    else:
+    elif o.outfit == "ragged":
         b.ball("matte", WOUND, (0.05, 0.035, 0.02), (-0.06, 0.24, 0.1))
         b.ball("matte", WOUND, (0.03, 0.06, 0.02), (0.08, 0.36, 0.108), (0, 0, 0.5))
     if kind == "spitter":  # Swollen belly, with acid glowing through
@@ -111,10 +277,7 @@ def _head(b, kind, o):
             b.box("matte", BONE, (0.009, 0.013, 0.007), (x + 0.003, y - 0.096, z + 0.083 - abs(x) * 0.3))
     b.ball("matte", WOUND, (0.03, 0.036, 0.022), (0.052, y - 0.04, z + 0.06), (0, 0.5, 0))
     if o.hair:
-        b.ball("matte", o.hair, (0.088, 0.09, 0.1), (0, y + 0.036, z - 0.022), (-0.3, 0, 0), cover=pi * 0.45)
-        for i in range(6):
-            x = -0.06 + i * 0.024
-            b.limb("matte", o.hair, (x, y + 0.07, z + 0.04), (x * 1.25, y + 0.045 - 0.012 * (i % 3), z + 0.086), 0.011, 0.004, 5)
+        HAIR[o.style](b, o, y, z)
     else:
         b.ball("matte", WOUND, (0.036, 0.02, 0.04), (-0.035, y + 0.095, z - 0.005), (0, 0, 0.4))
         b.ball("matte", BONE, (0.022, 0.014, 0.026), (-0.035, y + 0.102, z - 0.005), (0, 0, 0.4))
@@ -127,7 +290,8 @@ def _arm(detail, o, side, kind):
     elbow = (side * 0.085, -0.13 if side < 0 else -0.2, 0.23)
     hand = (side * 0.01, -0.06 if side < 0 else -0.17, 0.5)
     middle = tuple(e * 0.62 for e in elbow)
-    b.limb("cloth", o.shirt, (0, 0, 0), elbow if o.sleeves else middle, 0.066 * thick, 0.055 * thick)
+    bare = o.outfit in ("swimmer", "vest")
+    b.limb("matte" if bare else "cloth", o.skin if bare else o.shirt, (0, 0, 0), elbow if o.sleeves else middle, 0.066 * thick, 0.055 * thick)
     if o.sleeves:
         cuff = tuple(e + (h - e) * 0.45 for e, h in zip(elbow, hand))
         b.limb("cloth", o.shirt, elbow, cuff, 0.054, 0.05)
@@ -205,8 +369,30 @@ def _hook_arm(detail, o, side):
 
 def _leg(detail, o, side):
     thigh, shin = Builder(detail), Builder(detail)
+    if o.legs in ("shorts", "bare"):
+        slim = 0.9 if o.outfit in ("waitress", "blouse") else 1
+        thigh.limb("matte", o.skin, (0, 0.02, 0), (0, -THIGH, 0), 0.082 * slim, 0.054 * slim)
+        if o.legs == "shorts":
+            thigh.limb("cloth", o.trousers, (0, 0.02, 0), (0, -0.2, 0), 0.098, 0.1, joints=False)
+            thigh.ball("cloth", o.trousers, (0.098, 0.07, 0.098), (0, 0.02, 0))
+        shin.limb("matte", o.skin, (0, 0, 0), (0, -0.44, -0.012), 0.052 * slim, 0.033 * slim)
+        if side > 0:
+            shin.ball("matte", WOUND, (0.026, 0.08, 0.018), (0.012, -0.2, 0.034))
+            shin.limb("matte", BONE, (0.012, -0.15, 0.046), (0.01, -0.25, 0.04), 0.009, 0.008, 6)
+        if o.outfit == "swimmer":
+            shin.rounded("matte", o.skin, (0.08, 0.055, 0.22), (0, -0.487, 0.045), bevel=0.022)
+        else:  # Ankle socks and saddle shoes
+            shin.limb("cloth", "#d9d2bf", (0, -0.4, -0.012), (0, -0.46, -0.005), 0.044, 0.042, joints=False)
+            shin.rounded("matte", "#d9d2bf", (0.08, 0.07, 0.21), (0, -0.472, 0.04), bevel=0.025)
+            shin.rounded("matte", o.trim if o.outfit == "waitress" else GREASER, (0.084, 0.06, 0.07), (0, -0.465, 0.035), bevel=0.015)
+        return thigh, shin
     thigh.limb("cloth", o.trousers, (0, 0.02, 0), (0, -THIGH, 0), 0.09, 0.06)
-    if side > 0:  # Torn off at the knee, with a bare shin and a missing shoe
+    if o.legs == "jeans":  # Turned up over heavy boots
+        shin.limb("cloth", o.trousers, (0, 0, 0), (0, -0.36, -0.01), 0.062, 0.062)
+        shin.limb("cloth", "#8fa3bd", (0, -0.33, -0.01), (0, -0.39, -0.01), 0.072, 0.072, joints=False)
+        shin.rounded("matte", "#161311", (0.096, 0.09, 0.25), (0, -0.465, 0.045), bevel=0.03)
+        shin.rounded("matte", "#0a0909", (0.102, 0.026, 0.262), (0, -0.503, 0.045), bevel=0.008)
+    elif side > 0:  # Torn off at the knee, with a bare shin and a missing shoe
         shin.limb("cloth", o.trousers, (0, 0, 0), (0, -0.12, 0), 0.06, 0.064)
         shin.limb("matte", o.skin, (0, -0.08, 0), (0, -0.44, -0.012), 0.046, 0.034)
         shin.limb("matte", BONE, (0.012, -0.2, 0.032), (0.008, -0.31, 0.026), 0.012, 0.01, 7)
@@ -226,6 +412,8 @@ def prototype(kind, look, surfaces, detail=DETAIL, dress=None):
     body = Builder(detail)
     _torso(body, kind, look)
     _head(body, kind, look)
+    if look.outfit in OUTFITS:
+        OUTFITS[look.outfit](body, look)
     if kind == "usher":
         _uniform(body)
     if dress:

@@ -1,4 +1,4 @@
-"""The old neon cinema, seen on the title screen and behind the arena."""
+"""The old neon cinema, seen on the title screen."""
 
 from math import pi, sin
 
@@ -8,14 +8,16 @@ from .interop import document, js, mesh, three
 TEAL, AMBER = "#35ffe0", "#ffc53a"
 
 
-def _sign(width, height, paint):
+def painted(width, height, paint, lit=False):
+    """A material with a picture on it. It glows, unless it is `lit` by the scene."""
     canvas = document.createElement("canvas")
     canvas.width, canvas.height = width, height
     paint(canvas.getContext("2d"), width, height)
     texture = three.CanvasTexture.new(canvas)
     texture.colorSpace = three.SRGBColorSpace
     texture.anisotropy = 8
-    return three.MeshBasicMaterial.new(js(map=texture))
+    kind = three.MeshStandardMaterial if lit else three.MeshBasicMaterial
+    return kind.new(js(map=texture))
 
 
 def _paint_marquee(ctx, w, h, lines=("TONIGHT ONLY", "DRIVE-IN MOVIE", "OF THE DEAD")):
@@ -34,11 +36,6 @@ def _paint_marquee(ctx, w, h, lines=("TONIGHT ONLY", "DRIVE-IN MOVIE", "OF THE D
         ctx.fillText(text, w / 2, h * y, w * 0.92)
 
 
-def marquee(*lines):
-    """A sign for the front of the cinema with three lines of text."""
-    return _sign(1024, 260, lambda ctx, w, h: _paint_marquee(ctx, w, h, lines))
-
-
 def _paint_tower(ctx, w, h):
     ctx.fillStyle = "#0a1416"
     ctx.fillRect(0, 0, w, h)
@@ -50,7 +47,7 @@ def _paint_tower(ctx, w, h):
         ctx.strokeText(letter, w / 2, h * (i + 0.6) / 6.2)
 
 
-def _paint_poster(hue):
+def paint_poster(hue):
     def paint(ctx, w, h):
         sky = ctx.createLinearGradient(0, 0, 0, h)
         sky.addColorStop(0, f"hsl({hue},55%,8%)")
@@ -118,11 +115,9 @@ def build(surfaces):
 
     root = b.build(surfaces)
     plane = three.PlaneGeometry
-    board = _sign(1024, 260, _paint_marquee)
-    sign = mesh(plane.new(6.9, 1.6), board, (0, 3.96, 1.12))
-    sign.name = "marquee"
-    root.add(sign)
-    root.add(mesh(plane.new(1.2, 6), _sign(200, 1000, _paint_tower), (-1.9, 7.95, 0.07)))
+    board = painted(1024, 260, _paint_marquee)
+    root.add(mesh(plane.new(6.9, 1.6), board, (0, 3.96, 1.12)))
+    root.add(mesh(plane.new(1.2, 6), painted(200, 1000, _paint_tower), (-1.9, 7.95, 0.07)))
     for i, x in enumerate((-4.85, -3.95, 3.95, 4.85)):
-        root.add(mesh(plane.new(0.7, 1.05), _sign(140, 210, _paint_poster(i * 80 + 5)), (x, 1.6, -0.08)))
+        root.add(mesh(plane.new(0.7, 1.05), painted(140, 210, paint_poster(i * 80 + 5)), (x, 1.6, -0.08)))
     return root

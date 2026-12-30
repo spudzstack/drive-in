@@ -1,14 +1,12 @@
-"""Sky, light, ground and the arena's props."""
+"""Sky, light and ground around the drive-in."""
 
 import random
 from math import cos, pi, sin
 
 from .. import arena
 from .builder import Builder
-from .cinema import AMBER, TEAL, marquee
+from .drivein import NEON, DriveIn
 from .interop import document, js, mesh, three
-
-CONTAINER_COLORS = ["#b8492f", "#2f7f83", "#d29a36", "#53708a"]
 
 
 def _texture(size, paint, repeat=(1, 1)):
@@ -32,49 +30,40 @@ def _speckle(ctx, size, count, strength):
 
 
 def _paint_ground(ctx, s):
-    ctx.fillStyle = "#6d6a68"
+    ctx.fillStyle = "#6b6058"
     ctx.fillRect(0, 0, s, s)
-    _speckle(ctx, s, 2500, 0.13)
-    ctx.strokeStyle = "rgba(18,16,16,.55)"
-    ctx.lineWidth = 3
-    ctx.strokeRect(0, 0, s, s)
+    _speckle(ctx, s, 3200, 0.14)
+    ctx.lineCap = "round"
+    for _ in range(5):  # Cracks
+        x, y = random.random() * s, random.random() * s
+        drift = random.uniform(-22, 22), random.uniform(-22, 22)
+        ctx.strokeStyle = "rgba(20,14,10,.5)"
+        ctx.lineWidth = random.uniform(1, 3)
+        ctx.beginPath()
+        ctx.moveTo(x, y)
+        for _ in range(9):
+            x, y = x + drift[0] + random.uniform(-9, 9), y + drift[1] + random.uniform(-9, 9)
+            ctx.lineTo(x, y)
+        ctx.stroke()
 
 
-def _paint_container(ctx, s):
-    ctx.fillStyle = "#ffffff"
-    ctx.fillRect(0, 0, s, s)
-    for x in range(0, s, 32):
-        ctx.fillStyle = "rgba(0,0,0,.3)"
-        ctx.fillRect(x, 0, 9, s)
-        ctx.fillStyle = "rgba(0,0,0,.1)"
-        ctx.fillRect(x + 9, 0, 6, s)
-    _speckle(ctx, s, 700, 0.15)
-    ctx.fillStyle = "rgba(0,0,0,.42)"
-    ctx.fillRect(0, 0, s, 10)
-    ctx.fillRect(0, s - 12, s, 12)
-
-
-def _paint_crate(ctx, s):
-    ctx.fillStyle = "#c7a066"
-    ctx.fillRect(0, 0, s, s)
-    _speckle(ctx, s, 700, 0.12)
-    ctx.strokeStyle = "rgba(60,34,16,.75)"
-    ctx.lineWidth = 22
-    ctx.strokeRect(8, 8, s - 16, s - 16)
-    ctx.lineWidth = 14
-    ctx.beginPath()
-    ctx.moveTo(16, 16)
-    ctx.lineTo(s - 16, s - 16)
-    ctx.stroke()
-
-
-def _paint_wall(ctx, s):
-    ctx.fillStyle = "#a3978c"
-    ctx.fillRect(0, 0, s, s)
-    _speckle(ctx, s, 1200, 0.12)
-    ctx.strokeStyle = "rgba(40,30,30,.45)"
-    ctx.lineWidth = 4
-    ctx.strokeRect(0, 0, s, s)
+def _paint_fence(ctx, s):
+    """Old planks with flaking paint. The texture is four metres wide and the fence's full height."""
+    for i in range(8):
+        shade = random.randint(74, 104)
+        ctx.fillStyle = f"rgb({shade},{int(shade * .74)},{int(shade * .55)})"
+        ctx.fillRect(i * s / 8, 0, s / 8, s)
+        ctx.fillStyle = "rgba(0,0,0,.6)"
+        ctx.fillRect(i * s / 8, 0, 4, s)
+        for _ in range(9):
+            ctx.fillStyle = f"rgba(0,0,0,{random.uniform(.05, .2):.2f})"
+            ctx.fillRect((i + random.random()) * s / 8, random.random() * s, 2, random.uniform(20, 120))
+    for _ in range(60):
+        ctx.fillStyle = f"rgba(150,34,24,{random.uniform(.1, .35):.2f})"
+        ctx.fillRect(random.random() * s, random.random() * s, random.uniform(4, 24), random.uniform(10, 60))
+    ctx.fillStyle = "rgba(0,0,0,.35)"
+    ctx.fillRect(0, s * 0.18, s, 14)
+    ctx.fillRect(0, s * 0.78, s, 14)
 
 
 SKY_VERTEX = """
@@ -93,10 +82,20 @@ float hash(vec3 p) {
   return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
 }
 
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(vec3(i, 0.0)), hash(vec3(i + vec2(1.0, 0.0), 0.0)), f.x),
+             mix(hash(vec3(i + vec2(0.0, 1.0), 0.0)), hash(vec3(i + vec2(1.0, 1.0), 0.0)), f.x), f.y);
+}
+
+float cloud(vec2 p) {
+  return noise(p) * 0.52 + noise(p * 2.1 + 5.0) * 0.27 + noise(p * 4.3 + 9.0) * 0.14 + noise(p * 8.9) * 0.07;
+}
+
 void main() {
   vec3 d = normalize(vDir);
   vec3 col = mix(vec3(0.020, 0.050, 0.070), vec3(0.002, 0.005, 0.014), smoothstep(-0.02, 0.55, d.y));
-  col += vec3(0.10, 0.035, 0.012) * exp(-max(d.y, 0.0) * 9.0);  // Glow of a far-off town
 
   vec3 cell = floor(d * 170.0);
   float star = step(0.9965, hash(cell));
@@ -109,38 +108,46 @@ void main() {
   float craters = 0.82 + 0.18 * sin(face.x * 7.0 + sin(face.y * 9.0)) * sin(face.y * 6.0 + 1.0);
   col += vec3(0.16, 0.24, 0.34) * pow(m, 60.0) * 0.5;
   col = mix(col, vec3(0.80, 0.88, 0.95) * craters, smoothstep(0.9982, 0.9986, m));
+
+  // The county is on fire: glowing clouds low down, black smoke above them
+  float up = max(d.y, 0.0);
+  vec2 p = d.xz / (up + 0.32) * 2.2;
+  float c = cloud(p + vec2(noise(p * 0.9), noise(p * 0.9 + 3.0)) * 1.2);
+  float low = exp(-up * 3.9);
+  float smoke = smoothstep(0.30, 0.62, c) * smoothstep(0.75, 0.15, up);
+  col = mix(col, vec3(0.018, 0.010, 0.012), smoke * 0.85);
+  vec3 fire = mix(vec3(0.40, 0.020, 0.006), vec3(1.0, 0.23, 0.025), smoothstep(0.38, 0.72, c));
+  col += fire * low * smoothstep(0.26, 0.66, c + low * 0.16) * 0.95;
   gl_FragColor = vec4(col * light, 1.0);
   #include <colorspace_fragment>
 }"""
 
 class Lights:
-    """The lamps, neon and cinema, which the Usher can put out.
+    """The lamps, neon and movie, which the Usher can put out.
 
     Lights are dimmed to zero rather than hidden: changing how many there are would make
     the browser rebuild every material, with a visible stutter.
     """
 
-    def __init__(self, cinema, sky, fog, natural):
+    def __init__(self, lot, sky, fog, natural):
+        self.lot = lot
         self.sky = sky
         self.fog = fog
         self.natural = natural  # The moon and the night sky
         self.lamps = []  # (light, its strength, bulb)
         self.neon = []  # (light, its strength)
-        self.tubes = None
         self.dead = three.MeshBasicMaterial.new(js(color="#0b0d0f"))
-        self.board = cinema.getObjectByName("marquee")
-        self.usual_sign = self.board.material
-        self.boss_signs = {
-            "usher": marquee("TONIGHT ONLY", "THE USHER", "PLEASE STAY SEATED"),
-            "projectionist": marquee("FINAL REEL", "THE PROJECTIONIST", "NO REFUNDS"),
-        }
-        parts = [cinema.children[i] for i in range(cinema.children.length)]
-        self.signs = [(part, part.material) for part in parts if getattr(part.material, "isMeshBasicMaterial", False)]
         self.shown = None
+        self.film = None
 
-    def update(self, lamps, power, boss):
+    def update(self, lamps, power, boss, dt=0):
         """Match the simulation (`boss` is a kind or None), doing nothing unless something has changed."""
-        state = (*lamps, power, boss)
+        self.lot.time += dt
+        film = self.lot.show_film(boss) if power else self.dead
+        if film is not self.film:
+            self.film = film
+            self.lot.screen.material = film
+        state = (*lamps, power)
         if state == self.shown:
             return
         self.shown = state
@@ -149,20 +156,18 @@ class Lights:
             bulb.visible = lit
         for light, strength in self.neon:
             light.intensity = strength if power else 0
-        self.tubes.visible = power
-        # Without power, clouds cover the moon as well
+        self.lot.tubes.visible = self.lot.beam.visible = power
+        # Without power, smoke covers the moon and the fires as well
         for light, strength in self.natural:
             light.intensity = strength * (1 if power else 0.2)
-        self.sky.light.value = 1 if power else 0.3
-        self.fog.color.set("#0b161d" if power else "#04080b")
-        for part, material in self.signs:
+        self.sky.light.value = 1 if power else 0.12
+        self.fog.color.set("#1d100e" if power else "#070506")
+        for part, material in self.lot.glowing:
             part.material = material if power else self.dead
-        if power:
-            self.board.material = self.boss_signs.get(boss, self.usual_sign)
 
 
-def build(scene, surfaces, cinema, shadow_size=2048):
-    scene.fog = three.Fog.new("#0b161d", 22, 170)
+def build(scene, surfaces, shadow_size=2048):
+    scene.fog = three.Fog.new("#1d100e", 26, 170)
     moon_position = (-38, 34, -30)
 
     sky = js(moon=js(value=three.Vector3.new(*moon_position).normalize()), light=js(value=1))
@@ -175,7 +180,7 @@ def build(scene, surfaces, cinema, shadow_size=2048):
         )),
     ))
 
-    ambient = three.HemisphereLight.new("#6f97b8", "#2a211c", 1.25)
+    ambient = three.HemisphereLight.new("#7f8fb0", "#4a2416", 1.35)
     scene.add(ambient)
     moon = three.DirectionalLight.new("#a9c9f2", 1.7)
     moon.position.set(*moon_position)
@@ -202,14 +207,9 @@ def build(scene, surfaces, cinema, shadow_size=2048):
     # Slightly glossy, so lamps and neon leave streaks on the damp ground
     flat(size, standard.new(js(map=ground, roughness=0.48, metalness=0.15)), 0).receiveShadow = True
 
-    _build_props(scene)
-    _build_horizon(scene)
-    lights = Lights(cinema, sky, scene.fog, ((moon, 1.7), (ambient, 1.25)))
+    _build_fence(scene)
+    lights = Lights(DriveIn(scene, surfaces), sky, scene.fog, ((moon, 1.7), (ambient, 1.35)))
     _build_lights(scene, surfaces, lights)
-
-    cinema.position.set(5, 0, -30.5)
-    cinema.scale.setScalar(1.7)
-    scene.add(cinema)
     return lights
 
 
@@ -231,49 +231,20 @@ def _build_lights(scene, surfaces, lights):
         lights.lamps.append((*point("#ffb566", 85, 21, (x + out_x * 1.2, 3.9, z + out_z * 1.2)), bulb))
     scene.add(b.build(surfaces))
 
-    # Neon tubes along the tops of some containers: (index in PROPS, colour)
-    b = Builder(0.7)
-    for index, color in ((0, "#ff3b2a"), (1, TEAL), (2, AMBER), (6, "#54ff2a"), (10, TEAL), (11, "#ff3b2a")):
-        _kind, x, z, width, depth, height = arena.PROPS[index]
-        w, d = width / 2 + 0.03, depth / 2 + 0.03
-        corners = [(-w, -d), (w, -d), (w, d), (-w, d), (-w, -d)]
-        for (ax, az), (bx, bz) in zip(corners, corners[1:]):
-            b.limb("glow", color, (x + ax, height - 0.13, z + az), (x + bx, height - 0.13, z + bz), 0.028, 0.028, 7, joints=False)
-    lights.tubes = b.build(surfaces)
-    scene.add(lights.tubes)
-
     lights.neon = [
-        point(TEAL, 34, 15, (-3.8, 2.4, 2)),
-        point("#ff4a30", 30, 15, (0, 2.4, -9.5)),
-        point("#ffc070", 110, 26, (5, 8, -23)),  # Spill from the cinema
+        point(NEON, 60, 20, (7.2, 3.3, 1)),  # The diner's canopy
+        point("#ffb04a", 26, 13, (3.2, 2.2, 13.8)),  # Tickets
+        point("#a9cfe6", 190, 34, (0, 9, -23)),  # The movie
     ]
 
 
-def _build_props(scene):
-    standard = three.MeshStandardMaterial
+def _build_fence(scene):
     unit = three.BoxGeometry.new(1, 1, 1)
-    container_map = _texture(256, _paint_container)
-    containers = [
-        standard.new(js(color=c, map=container_map, roughness=0.75, metalness=0.1))
-        for c in CONTAINER_COLORS
-    ]
-    materials = {
-        "crate": standard.new(js(map=_texture(256, _paint_crate), roughness=0.9)),
-        "wall": standard.new(js(map=_texture(256, _paint_wall), roughness=0.95)),
-    }
-    perimeter = standard.new(js(map=_texture(256, _paint_wall, (12, 1)), roughness=0.95))
-
-    used = 0
-    for shape in arena.PROPS + arena.PERIMETER:
-        kind, x, z, width, depth, height = shape
-        if kind == "container":
-            material = containers[used % len(containers)]
-            used += 1
-        else:
-            material = perimeter if shape in arena.PERIMETER else materials[kind]
-        prop = mesh(unit, material, (x, height / 2, z), (width, height, depth), shadow=True)
-        prop.receiveShadow = True
-        scene.add(prop)
+    planks = three.MeshStandardMaterial.new(js(map=_texture(512, _paint_fence, (13, 1)), roughness=0.95))
+    for _kind, x, z, width, depth, height in arena.PERIMETER:
+        wall = mesh(unit, planks, (x, height / 2, z), (width, height, depth), shadow=True)
+        wall.receiveShadow = True
+        scene.add(wall)
 
     # Broken earth where zombies climb out
     grave = three.CircleGeometry.new(1.25, 9)
@@ -288,17 +259,3 @@ def _build_props(scene):
             angle, size = i * 0.9 + random.random() * 0.5, random.uniform(0.1, 0.22)
             scene.add(mesh(clod, soil, (x + cos(angle) * 1.2, size * 0.3, z + sin(angle) * 1.2),
                            (size * 1.4, size, size)))
-
-
-def _build_horizon(scene):
-    rock = three.MeshStandardMaterial.new(js(color="#1a242c", roughness=1, flatShading=True))
-    for i in range(18):
-        angle = i / 18 * 2 * pi + random.random() * 0.2
-        distance = random.uniform(110, 170)
-        height, radius = random.uniform(14, 38), random.uniform(10, 26)
-        mesa = mesh(
-            three.CylinderGeometry.new(radius * 0.75, radius, height, 7), rock,
-            (cos(angle) * distance, height / 2 - 1, sin(angle) * distance),
-        )
-        mesa.rotation.y = random.random() * 3
-        scene.add(mesa)

@@ -10,7 +10,7 @@ His hide shrugs off most of a bullet. The lamp takes double damage, but only whi
     beam     burn whatever the lamp points at, turning slowly after the player
 
 Each back arm can be shot off, taking its attack with it. Below BLACKOUT_AT health he puts out
-every light in the yard and calls for runners.
+every light in the lot and calls for runners.
 """
 
 from math import atan2, cos, hypot, inf, pi, sin

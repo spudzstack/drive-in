@@ -61,8 +61,12 @@ def move_body(pos, vel, half, height, boxes, dt):
 def resolve_circle(pos, radius, boxes):
     """Push a ground-level circle out of every box it overlaps."""
     for b in boxes:
-        cx = min(max(pos[0], b.min_x), b.max_x)
-        cz = min(max(pos[2], b.min_z), b.max_z)
+        x, z = pos[0], pos[2]
+        min_x, _, min_z, max_x, _, max_z = b
+        if x <= min_x - radius or x >= max_x + radius or z <= min_z - radius or z >= max_z + radius:
+            continue  # Nearly always, so check this first
+        cx = min(max(x, min_x), max_x)
+        cz = min(max(z, min_z), max_z)
         dx, dz = pos[0] - cx, pos[2] - cz
         d2 = dx * dx + dz * dz
         if d2 >= radius * radius:

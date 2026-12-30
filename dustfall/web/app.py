@@ -85,8 +85,7 @@ class App:
         self.scene.add(self.muzzle_light)
 
         self.models = Models(self.renderer, reflective=not phone and not apple_graphics(self.renderer))
-        front = cinema.build(self.models.surfaces)
-        self.lights = scenery.build(self.scene, self.models.surfaces, front.clone(), 1024 if phone else 2048)
+        self.lights = scenery.build(self.scene, self.models.surfaces, 1024 if phone else 2048)
         self.flashlight = three.SpotLight.new(
             "#fff1d8", FLASHLIGHT, 40, 0.44, 0.65, 0.5)  # Fades slowly, so close things are not washed out
         self.scene.add(self.flashlight)
@@ -119,7 +118,7 @@ class App:
         self.touch_grip = 1  # Slows looking around while on a target
         self.touching = False
         self.use_touch(phone)
-        self.title = TitleScreen(self.models.surfaces, front)
+        self.title = TitleScreen(self.models.surfaces, cinema.build(self.models.surfaces))
         self.menu = Menu(self.play, lambda: self.play(restart=True), self.show_title)
         self.new_game()
         self._bind_input()
@@ -144,9 +143,9 @@ class App:
         value = window.URLSearchParams.new(window.location.search).get("wave") or ""
         return min(99, max(1, int(value))) if value.isdecimal() else 1
 
-    def show_lights(self):
+    def show_lights(self, dt=0):
         w = self.world
-        self.lights.update(w.lamps, w.power, w.boss.enemy.kind if w.boss else None)
+        self.lights.update(w.lamps, w.power, w.boss.enemy.kind if w.boss else None, dt)
         self.flashlight.intensity = FLASHLIGHT if w.flashlight else 0
 
     def run(self):
@@ -303,7 +302,7 @@ class App:
         self.on_title = True
         self.hud.el["hud"].hidden = True
         self.new_game()
-        self.menu.show("Play", "They come up after dark. Hold the yard.", best=self.best, title_scene=True)
+        self.menu.show("Play", "They come up after dark. Hold the lot.", best=self.best, title_scene=True)
 
     def play(self, restart=False):
         if restart or self.world.over:

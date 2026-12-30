@@ -8,6 +8,8 @@ The Python code runs client-side through [PyScript](https://pyscript.net) (CPyth
 WebAssembly). [Three.js](https://threejs.org) does the 3D drawing and is called from Python.
 There is no game server and no build step.
 
+![Zombie greasers and a carhop outside the diner](art/carhops.jpg)
+
 ## Run it
 
 You need Python 3.10 or newer, and an internet connection so the page can load PyScript and
@@ -52,12 +54,15 @@ If the browser can't capture the mouse, move the cursor to the left or right edg
 Headshots do double damage. The pistol never runs out of ammo. Dead zombies sometimes drop
 health or ammo.
 
+You can climb the parked cars, but zombies can still reach you up there. Cars give low cover. Trucks,
+booths and the diner hide you completely.
+
 | Zombie | Appears | Watch out for |
 | --- | --- | --- |
-| Walker | Wave 1 | Numbers. Back away when it raises its arms. |
-| Runner | Wave 2 | Faster than you can walk. Sprint, or shoot it early. |
-| Spitter | Wave 3 | Spits acid from range. Use cover. |
-| Brute | Wave 4 | Takes a lot of shots and hits very hard. |
+| Walker (greasers, bowlers and carhops) | Wave 1 | Numbers. Back away when it raises its arms. |
+| Runner (swimmers) | Wave 2 | Faster than you can walk. Sprint, or shoot it early. |
+| Spitter (the cook) | Wave 3 | Spits acid from range. Use cover. |
+| Brute (a biker) | Wave 4 | Takes a lot of shots and hits very hard. |
 | **The Usher** | Wave 5, then every 10 | A boss who breaks the lamps and stalks you in the dark. |
 | **The Projectionist** | Wave 10, then every 10 | A four-armed giant with a projector lamp in his chest. |
 
@@ -69,10 +74,18 @@ starts to fail.
 The Projectionist shrugs off most bullets. Jump the shockwave when his spiked fist lands, then
 shoot the lamp in his chest while it is open. You can also shoot off his back arms, one with
 blades and one with the fist. After that he burns you with a beam from the lamp: hide behind a
-container, or circle him up close. When he is badly hurt he puts out every light.
+truck or a building, or circle him up close. When he is badly hurt he puts out every light.
 
 Beat a boss to win, then stop or keep going: each returns tougher every time.
 Add `?wave=5` or `?wave=10` to the address to practise a fight. Practice runs don't count as a best score.
+
+## Concept art
+
+Drawn by the game itself.
+
+| The main feature | The lot |
+| --- | --- |
+| ![Zombies in front of the movie screen](art/main-feature.jpg) | ![The drive-in from above](art/the-lot.jpg) |
 
 ## Code
 
@@ -85,6 +98,7 @@ Add `?wave=5` or `?wave=10` to the address to practise a fight. Practice runs do
 | `dustfall/physics.py`, `navigation.py` | Collision, ray casts and enemy pathfinding |
 | `dustfall/assist.py` | Aim help for touch screens |
 | `dustfall/web/` | Drawing, sound, HUD and input |
+| `dustfall/web/drivein.py`, `zombies.py` | The cars, diner and movie screen, and the crowd's clothes and hair |
 | `dustfall/web/touch.py`, `quality.py` | On-screen controls, and matching the resolution to the phone |
 | `pyscript.toml` | Python files and libraries the browser loads. Add new modules here. |
 

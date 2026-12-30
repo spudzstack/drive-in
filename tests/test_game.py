@@ -151,10 +151,12 @@ class ArenaTests(unittest.TestCase):
             for box in arena.COLLIDERS:
                 self.assertFalse(overlaps([x, 0, z], 1.6, 1.75, box), (x, z))
 
-    def test_crates_are_climbable_and_containers_are_not(self):
+    def test_cars_are_climbable_and_tall_cover_is_not(self):
         peak = cfg.JUMP_SPEED ** 2 / (2 * cfg.GRAVITY)
-        self.assertGreater(peak, 1.15)
-        self.assertLess(1.1 + peak, 2.7)
+        self.assertGreater(peak, arena.HOOD)
+        self.assertGreater(arena.HOOD + peak, arena.CAR)
+        self.assertLess(arena.CAR, 1.6)  # Zombies can still reach a player on the roof
+        self.assertLess(arena.CAR + peak, arena.TALL)
 
 
 class WeaponTests(unittest.TestCase):
@@ -174,7 +176,7 @@ class WeaponTests(unittest.TestCase):
     def test_cover_blocks_shots(self):
         world = quiet_world()
         world.player.pos[:] = [0, 0, 0]
-        enemy = world.spawn("walker", at=(0, -10))  # Behind the centre container
+        enemy = world.spawn("walker", at=(0, -10))  # Behind the projection booth
         world._fire(world.weapon)
         self.assertEqual(enemy.health, 60)
 
@@ -426,7 +428,7 @@ class ProjectionistTests(unittest.TestCase):
     def test_beam_burns_but_can_be_avoided(self):
         still = self.beam_damage()
         self.assertGreater(still, 60)
-        # Circling him up close outruns it, and a container stops it
+        # Circling him up close outruns it, and tall cover stops it
 
         def circle(world):
             aim_at(world, world.boss.enemy.head)

@@ -103,6 +103,7 @@ class Surfaces:
                               envMapIntensity=0.6),
             "hard": standard(roughness=0.62, roughnessMap=wear, metalness=0.8,
                              envMapIntensity=1.3),
+            "paint": standard(roughness=0.32, metalness=0.35, envMapIntensity=0.9),  # Cars
             "glow": three.MeshBasicMaterial.new(js(vertexColors=True)),
         }
 
