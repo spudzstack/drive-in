@@ -20,6 +20,7 @@ from .menu import Menu
 from .models import Models
 from .presence import Presence
 from .quality import Quality
+from .radio import Radio
 from .titlescreen import TitleScreen
 from .touch import Touch, fill_screen, touch_first
 
@@ -96,8 +97,9 @@ class App:
         self.hud = Hud()
         self.sensitivity = load_number("sensitivity", 1.0)
         self.audio = Audio(load_number("volume", 0.5))
+        self.radio = Radio(self.audio, load_number("music", 0.6))
         self.best = int(load_number("best", 0))
-        self.presence = Presence(self.audio, self.hud.feed)
+        self.presence = Presence(self.audio, self.hud.feed, self.radio.hush)
         self.first_wave = self.requested_wave()
 
         self.keys = set()
@@ -162,7 +164,7 @@ class App:
         on(window, "keydown", self.on_key_down)
         on(window, "keyup", lambda e: self.keys.discard(e.code))
         on(window, "blur", lambda _e: self.pause())
-        on(document, "visibilitychange", lambda _e: self.pause() if document.hidden else None)
+        on(document, "visibilitychange", lambda _e: self.on_hidden(document.hidden))
         on(document, "fullscreenchange", lambda _e: None if document.fullscreenElement else self.pause())
         on(window, "touchstart", lambda _e: self.use_touch(True), passive=True)
         on(document, "mousemove", self.on_mouse_move)
@@ -173,10 +175,15 @@ class App:
         on(self.canvas, "contextmenu", lambda e: e.preventDefault())
         on(window, "wheel", self.on_wheel)
 
-        for name, apply in (("sensitivity", self.set_sensitivity), ("volume", self.set_volume)):
+        for name, apply in (("sensitivity", self.set_sensitivity), ("volume", self.set_volume), ("music", self.set_music)):
             slider = element(name)
-            slider.value = str(getattr(self, name) if name == "sensitivity" else self.audio.volume)
+            slider.value = str({"sensitivity": self.sensitivity, "volume": self.audio.volume, "music": self.radio.volume}[name])
             on(slider, "input", lambda e, apply=apply: apply(float(e.target.value)))
+
+    def on_hidden(self, hidden):
+        if hidden:
+            self.pause()
+        self.audio.sleep(hidden)
 
     def set_sensitivity(self, value):
         self.sensitivity = value
@@ -185,6 +192,10 @@ class App:
     def set_volume(self, value):
         self.audio.set_volume(value)
         save_number("volume", value)
+
+    def set_music(self, value):
+        self.radio.set_volume(value)
+        save_number("music", value)
 
     def on_key_down(self, e):
         if not self.playing:
@@ -403,6 +414,8 @@ class App:
             self.show_lights(dt)
             self.flashlight.intensity = 0
             self.redraw_shadows()
+            ear = self.title.camera.position
+            self.listen(dt, (ear.x, ear.z), self.title.turn)
             self.renderer.clear()
             self.renderer.render(self.scene, self.title.camera)
             return
@@ -426,6 +439,8 @@ class App:
                 self.victory_timer -= dt
                 if self.victory_timer <= 0:
                     self.victory()
+        p = self.world.player
+        self.listen(dt, (p.pos[0], p.pos[2]), p.yaw, paused=not self.playing)
         self.place_camera(dt)
         self.renderer.clear()
         self.renderer.render(self.scene, self.camera)
@@ -434,6 +449,10 @@ class App:
 
     def zoom(self):
         return 1 + (self.world.weapon.spec.zoom - 1) * self.world.sights
+
+    def listen(self, dt, ear, yaw, paused=False):
+        w = self.world
+        self.radio.update(dt, ear, yaw, self.lights.lot.time, w.power, w.boss.enemy.kind if w.boss else None, paused)
 
     def redraw_shadows(self):
         """Every other frame on phones. Elsewhere the renderer does it by itself."""
@@ -516,6 +535,7 @@ class App:
 
     def on_shot(self, weapon, impacts):
         self.audio.shot(weapon)
+        self.radio.shot_at([end for end, hit_enemy in impacts if not hit_enemy])
         self.view_model.fired()
         p = self.world.player
         x, y, z = p.eye

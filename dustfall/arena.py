@@ -24,6 +24,7 @@ PROPS = [
     # Diner, with its sign and the posts under its canopy
     ("diner", 14.5, 1, 7, 11, 3.7),
     ("pylon", 13, -5, 1.4, 1, 6),
+    ("jukebox", 10.6, 3.2, 0.8, 1.1, 1.9),
     ("post", 8, -3.5, 0.3, 0.3, 3.7),
     ("post", 8, 1, 0.3, 0.3, 3.7),
     ("post", 8, 5.5, 0.3, 0.3, 3.7),

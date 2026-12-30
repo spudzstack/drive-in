@@ -4,6 +4,7 @@ from math import atan2, hypot, inf, pi
 
 from dustfall import arena, config as cfg
 from dustfall.assist import aim_help
+from dustfall.music import BOSS, FILMS, JUKEBOX
 from dustfall.navigation import FlowField
 from dustfall.physics import make_box, move_body, overlaps, ray_box, ray_sphere, resolve_circle
 from dustfall.projectionist import ARMS, LAMP
@@ -59,6 +60,20 @@ class AimHelpTests(unittest.TestCase):
         self.assertEqual(self.settle(0.6)[0], 0.6)
         self.world.boxes = [make_box(0, -4, 6, 1, 4)]
         self.assertEqual(self.settle(0.08)[0], 0.08)
+
+
+class MusicTests(unittest.TestCase):
+    def test_notes_fit_their_tune(self):
+        for tune in (*JUKEBOX, *FILMS, BOSS):
+            for beat, length, pitch, instrument, loud in tune.notes:
+                self.assertTrue(0 <= beat and beat + length <= tune.beats + 0.01, (tune.name, beat, length))
+                self.assertTrue(0 < loud <= 1, tune.name)
+                if instrument not in ("hat", "snare", "kick"):
+                    self.assertTrue(24 <= pitch <= 96, (tune.name, pitch))
+
+    def test_films_last_as_long_as_their_pictures(self):
+        for tune in FILMS:
+            self.assertAlmostEqual(tune.seconds, 8)
 
 
 class QualityTests(unittest.TestCase):

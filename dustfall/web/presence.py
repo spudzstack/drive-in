@@ -20,9 +20,10 @@ def bearing(player, x, z):
 
 
 class Presence:
-    def __init__(self, audio, caption):
+    def __init__(self, audio, caption, hush=lambda seconds: None):
         self.audio = audio
         self.caption = caption  # Shows a whisper as text, for anyone playing without sound
+        self.hush = hush  # Turns the music down
         self.reset()
 
     def reset(self):
@@ -61,5 +62,6 @@ class Presence:
             elif not world.power and self.said % 3 == 0:
                 line = "Lights out"
             self.said += 1
+            self.hush(2.2)
             self.audio.whisper(line, close, right, ahead)
             self.caption(f"\u201c{line}\u201d", 1.8)

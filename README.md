@@ -49,6 +49,9 @@ Touch aiming gets a little help near a zombie. Hold the phone sideways for a wid
 goes full screen when you press Play. On an iPhone, use Share, then Add to Home Screen, and open
 the game from there to play without Safari's bars.
 
+The jukebox outside the diner plays three tunes, and a bullet makes it change the record. The films
+play through the speakers between the cars. Options has a separate slider for the music.
+
 Aiming down sights zooms in, tightens your shots and steadies recoil, but slows you down.
 If the browser can't capture the mouse, move the cursor to the left or right edge to keep turning.
 Headshots do double damage. The pistol never runs out of ammo. Dead zombies sometimes drop
@@ -96,9 +99,11 @@ Drawn by the game itself.
 | `dustfall/simulation.py` | Game rules, with no browser code |
 | `dustfall/boss.py`, `usher.py`, `projectionist.py` | How the bosses think |
 | `dustfall/physics.py`, `navigation.py` | Collision, ray casts and enemy pathfinding |
+| `dustfall/music.py` | The jukebox tunes and film music, as notes |
 | `dustfall/assist.py` | Aim help for touch screens |
 | `dustfall/web/` | Drawing, sound, HUD and input |
 | `dustfall/web/drivein.py`, `zombies.py` | The cars, diner and movie screen, and the crowd's clothes and hair |
+| `dustfall/web/audio.py`, `radio.py` | Sound effects, and the music and where it comes from |
 | `dustfall/web/touch.py`, `quality.py` | On-screen controls, and matching the resolution to the phone |
 | `pyscript.toml` | Python files and libraries the browser loads. Add new modules here. |
 

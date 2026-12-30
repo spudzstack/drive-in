@@ -152,6 +152,8 @@ kbd { font: inherit; font-size: 14px; font-weight: 700; padding: 1px 7px; margin
   .touch #menu-text { margin-bottom: 10px; font-size: 16px; }
   .touch h2 { font-size: 28px; }
   .touch .page { padding: 6px 14px 12px; }
+  .touch label { padding: 1px 0; }
+  .touch input[type=range] { height: 32px; }
   .touch dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; margin-bottom: 8px; font-size: 15px; }
   .touch dl div { display: block; padding: 3px 0; }
   .touch .panel { width: 380px; }

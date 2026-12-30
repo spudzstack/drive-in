@@ -345,6 +345,25 @@ def _diner(b, tubes, x, z, w, d, h):
         b.ball("glow", "#ffe2a0", (0.07, 0.05, 0.07), (west + 0.5, h + 0.03, top - 0.6 + i * (d + 1.2) / 11), detail=8)
 
 
+def _jukebox(b, tubes, x, z, w, d, _h):
+    """Against the diner wall, facing the lot (-x)."""
+    front = x - w / 2
+    b.box("matte", "#4a1d12", (w - 0.06, 1.15, d), (x, 0.575, z))
+    b.limb("matte", "#4a1d12", (x - w / 2 + 0.03, 1.15, z), (x + w / 2 - 0.03, 1.15, z), d / 2, d / 2, 26, joints=False)
+    b.box("glow", "#ffb34a", (0.04, 0.42, 0.72), (front, 1.2, z))  # Window onto the records
+    for i in range(7):
+        b.limb("matte", DARK, (front - 0.03, 1.12, z - 0.27 + i * 0.09), (front - 0.03, 1.32, z - 0.27 + i * 0.09), 0.022, 0.022, 6, joints=False)
+    b.box("hard", CHROME, (0.05, 0.05, d), (front, 0.93, z))
+    for i in range(10):  # Buttons
+        b.box("glow", "#fff0d0" if i % 3 else "#ff4a4a", (0.04, 0.05, 0.05), (front - 0.02, 0.85, z - 0.36 + i * 0.08))
+    b.box("matte", "#1d1512", (0.04, 0.55, 0.7), (front, 0.45, z))
+    for i in range(6):
+        b.box("hard", CHROME, (0.05, 0.5, 0.02), (front - 0.01, 0.45, z - 0.3 + i * 0.12))
+    for r, color in ((d / 2 - 0.05, NEON), (d / 2 - 0.12, "#ffd24a"), (d / 2 - 0.19, "#54ff6a")):
+        arch = [(front - 0.03, 1.15 + r * sin(a), z + r * cos(a)) for a in (i * pi / 12 for i in range(13))]
+        _neon(tubes, color, [(front - 0.03, 0.12, z + r), *arch, (front - 0.03, 0.12, z - r)], 0.022)
+
+
 def _post(b, _tubes, x, z, w, _d, h):
     b.limb("matte", "#8f1a18", (x + 0.1, 0, z), (x - 0.12, h + 0.1, z), w * 0.42, w * 0.5, 8, joints=False)
 
@@ -446,7 +465,7 @@ class DriveIn:
 
     def _place_buildings(self):
         b, tubes = Builder(0.6), Builder(0.6)
-        draw = {"projection": _projection, "diner": _diner, "tickets": _tickets, "post": _post,
+        draw = {"projection": _projection, "diner": _diner, "jukebox": _jukebox, "tickets": _tickets, "post": _post,
                 "pylon": _pylon, "hoarding": _hoarding}
         for kind, *shape in arena.PROPS:
             if kind in draw:

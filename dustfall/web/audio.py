@@ -46,6 +46,11 @@ class Audio:
         if self.ctx:
             self.master.gain.value = volume
 
+    def sleep(self, asleep):
+        """Silence everything while the page is hidden."""
+        if self.ctx:
+            self.ctx.suspend() if asleep else self.ctx.resume()
+
     def _envelope(self, gain, duration):
         node = self.ctx.createGain()
         now = self.ctx.currentTime
@@ -228,6 +233,11 @@ class Audio:
 
     def wave(self):
         self._tone(220, 440, 0.5, 0.25, "triangle")
+
+    def scratch(self):
+        """A needle dragged across a record."""
+        self._noise(0.22, 0.35, 5200)
+        self._tone(1300, 260, 0.2, 0.12, "sawtooth")
 
     def lamp_broken(self):
         self._noise(0.35, 0.5, 9000)
