@@ -172,7 +172,7 @@ async def record_tune(tune):
         band.play(at * beat, length * beat, pitch, instrument, loud, last)
         if instrument == "theremin":
             last = pitch
-        if i % 12 == 11:
+        if i % 6 == 5:
             await _rest()
     return await band.record()
 

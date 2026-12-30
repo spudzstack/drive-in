@@ -124,6 +124,7 @@ class World:
         x, z = arena.PLAYER_START
         self.player = Player([x, 0, z])
         self.weapons = [Weapon(k, s.magazine, s.reserve) for k, s in cfg.WEAPONS.items()]
+        self.burst_left = 0  # Shots still to come from the last pull of the trigger
         self.current = 0
         self.fire_timer = 0
         self.reload_timer = 0
@@ -217,6 +218,7 @@ class World:
         if 0 <= index < len(self.weapons) and index != self.current:
             self.current = index
             self.reload_timer = 0
+            self.burst_left = 0
             self.sights = 0
             self.fire_timer = 0.25
             self.emit("select", self.weapon.id)
@@ -226,6 +228,7 @@ class World:
         if self.reload_timer > 0 or w.ammo >= w.spec.magazine or w.reserve == 0:
             return
         self.reload_timer = w.spec.reload
+        self.burst_left = 0
         self.emit("reload")
 
     def spread(self):
@@ -248,11 +251,16 @@ class World:
                 self.emit("reloaded")
             return
         wants_fire = c.fire if w.spec.automatic else c.fire_pressed
-        if not (wants_fire or c.fire_pressed) or self.fire_timer > 0:
+        if not (wants_fire or c.fire_pressed or self.burst_left) or self.fire_timer > 0:
             return
         if w.ammo > 0:
             self._fire(w)
+            if w.spec.burst > 1:
+                self.burst_left = (self.burst_left or w.spec.burst) - 1
+                if self.burst_left == 0:
+                    self.fire_timer = w.spec.burst_rest
             if w.ammo == 0:
+                self.burst_left = 0
                 self.reload()
         elif w.reserve == 0:
             if c.fire_pressed:

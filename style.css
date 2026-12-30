@@ -103,6 +103,11 @@ kbd { font: inherit; font-size: 14px; font-weight: 700; padding: 1px 7px; margin
   font: inherit; font-size: calc(15px * var(--size)); font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000;
   background: rgb(8 14 18 / .42); border: 2px solid rgb(255 255 255 / .42); touch-action: none; user-select: none; -webkit-user-select: none;
 }
+#guns { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); display: none; flex-wrap: wrap; justify-content: center; gap: 5px; width: max-content; max-width: 78vw; }
+#guns span { display: grid; place-items: center; padding: 5px 11px; font-size: 16px; font-weight: 600; color: #fff; text-shadow: 0 1px 3px #000; background: rgb(8 14 18 / .5); border: 1px solid rgb(255 255 255 / .3); }
+#guns span.on { border-color: #4be81a; background: rgb(50 160 15 / .5); }
+#guns span.dry { color: rgb(255 255 255 / .45); }
+#touch #guns span { min-height: calc(40px * var(--size)); padding: 0 calc(10px * var(--size)); font-size: calc(15px * var(--size)); }
 #touch button.down { background: rgb(255 255 255 / .32); }
 #touch button.on { border-color: #4be81a; background: rgb(50 160 15 / .5); }
 #touch [data-action=fire] { right: calc(22px * var(--size) + var(--r)); bottom: calc(58px * var(--size) + var(--b)); width: calc(92px * var(--size)); height: calc(92px * var(--size)); font-size: calc(19px * var(--size)); background: rgb(200 20 28 / .45); }
@@ -157,6 +162,7 @@ kbd { font: inherit; font-size: 14px; font-weight: 700; padding: 1px 7px; margin
   .touch dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; margin-bottom: 8px; font-size: 15px; }
   .touch dl div { display: block; padding: 3px 0; }
   .touch .panel { width: 380px; }
+  #touch #guns { top: 48px; }
   .touch #page-main { grid-template-columns: 1fr 1fr; }
   .touch #play { grid-column: 1 / -1; }
 }
@@ -164,6 +170,7 @@ kbd { font: inherit; font-size: 14px; font-weight: 700; padding: 1px 7px; margin
   .touch .bottom-left { left: 16px; bottom: calc(246px * var(--size)); }
   .touch .bottom-right { right: 16px; bottom: calc(246px * var(--size)); }
   .touch #hint { bottom: calc(320px * var(--size)); }
+  .touch #guns { top: calc(130px * var(--size)); max-width: 94vw; }
   .touch #best { top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (orientation: portrait) and (max-width: 600px) { .touch #boss { top: 74px; width: 80vw; } }

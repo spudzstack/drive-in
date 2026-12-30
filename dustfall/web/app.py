@@ -7,7 +7,7 @@ from pyodide.ffi import create_proxy
 
 from .. import arena
 from ..assist import aim_help
-from ..config import BEAM_CHARGE, BEAM_TIME, BOSS_EVERY, EYE_HEIGHT
+from ..config import BEAM_CHARGE, BEAM_TIME, BOSS_EVERY, EYE_HEIGHT, WEAPONS
 from ..simulation import Controls, World
 from . import scenery
 from .audio import Audio
@@ -25,7 +25,7 @@ from .titlescreen import TitleScreen
 from .touch import Touch, fill_screen, touch_first
 
 GAME_KEYS = {"KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
-             "Space", "ShiftLeft", "ShiftRight", "KeyR", "Digit1", "Digit2", "Digit3"}
+             "Space", "ShiftLeft", "ShiftRight", "KeyR", *(f"Digit{i + 1}" for i in range(len(WEAPONS)))}
 LOOK_SPEED = 0.0022
 TOUCH_LOOK_SPEED = 0.0055
 FIELD_OF_VIEW = 78
@@ -218,7 +218,8 @@ class App:
     def use_touch(self, touching):
         """Switch between on-screen buttons and the keyboard, following whichever was used last."""
         if touching != self.touching:
-            self.touching = self.hud.touch = touching
+            self.touching = touching
+            self.hud.use_touch(touching)
             document.body.classList.toggle("touch", touching)
             self.touch.reset()
             self.touch.show(touching and self.playing)
@@ -237,6 +238,8 @@ class App:
             self.world.reload()
         elif action == "swap":
             self.world.select((self.world.current + 1) % len(self.world.weapons))
+        elif action.startswith("gun-"):
+            self.world.select(int(action[4:]))
 
     def assist_aim(self, dt):
         self.touch_grip = 1
@@ -472,8 +475,10 @@ class App:
         self.flashlight.position.set(x, y - 0.15, z)
         self.flashlight.target.position.set(x + dx * 10, y + dy * 10, z + dz * 10)
         if self.playing:
-            self.view_model.update(dt, hypot(p.vel[0], p.vel[2]), p.grounded,
-                                   self.world.reload_timer > 0, self.world.sights)
+            w = self.world
+            reloading = 1 - w.reload_timer / w.weapon.spec.reload if w.reload_timer > 0 else None
+            for step in self.view_model.update(dt, hypot(p.vel[0], p.vel[2]), p.grounded, reloading, w.sights):
+                self.audio.reload_step(step)
             self.muzzle_light.intensity = 60 if self.view_model.flash_time > 0 else 0
 
     def groan(self, dt):
@@ -596,12 +601,15 @@ class App:
 
     def on_select(self, weapon):
         self.view_model.show(weapon)
+        self.hud.show_guns(self.world)
 
     def on_reload(self):
-        self.audio.reload()
+        gun = self.world.weapon
+        need = gun.spec.magazine - gun.ammo
+        self.view_model.reload(need if gun.reserve is None else min(need, gun.reserve), gun.ammo == 0)
 
     def on_reloaded(self):
-        self.audio.reloaded()
+        pass  # The view model has already shown it and made its sounds
 
     def on_empty(self):
         self.audio.empty()

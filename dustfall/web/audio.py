@@ -176,6 +176,10 @@ class Audio:
         noise, tone = {
             "pistol": ((0.17, 0.5, 3200), (260, 70, 0.11, 0.35)),
             "rifle": ((0.13, 0.5, 4200), (190, 60, 0.09, 0.3)),
+            "m16a4": ((0.12, 0.52, 4800), (210, 65, 0.08, 0.3)),
+            "p90": ((0.08, 0.4, 5600), (270, 95, 0.06, 0.24)),
+            "ak47": ((0.19, 0.6, 2900), (150, 45, 0.13, 0.45)),
+            "scarl": ((0.15, 0.52, 3600), (175, 52, 0.1, 0.36)),
             "shotgun": ((0.4, 0.9, 2600), (120, 35, 0.25, 0.6)),
         }[weapon]
         self._noise(*noise)
@@ -215,11 +219,14 @@ class Audio:
     def empty(self):
         self._tone(900, 700, 0.04, 0.1)
 
-    def reload(self):
-        self._tone(420, 300, 0.06, 0.12)
-
-    def reloaded(self):
-        self._tone(300, 620, 0.08, 0.14)
+    def reload_step(self, step):
+        """A magazine or shell going in or out, or the bolt being worked."""
+        length, loud, cutoff, tone = {
+            "out": (0.07, 0.3, 2400, 300), "in": (0.08, 0.45, 3200, 210),
+            "bolt": (0.12, 0.4, 5200, 420), "shell": (0.06, 0.38, 2800, 260),
+        }[step]
+        self._noise(length, loud, cutoff)
+        self._tone(tone, tone * 0.7, 0.05, 0.1)
 
     def enemy_shot(self):
         self._noise(0.3, 0.25, 900)

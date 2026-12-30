@@ -31,7 +31,7 @@ Open http://localhost:8000. Opening `index.html` directly as a file will not wor
 | Aim down sights | Hold right click |
 | Sprint | Shift |
 | Jump | Space |
-| Switch weapon | 1, 2, 3 or mouse wheel |
+| Switch weapon | 1 to 7, or mouse wheel |
 | Reload | R |
 | Pause | Esc |
 
@@ -54,7 +54,9 @@ play through the speakers between the cars. Options has a separate slider for th
 
 Aiming down sights zooms in, tightens your shots and steadies recoil, but slows you down.
 If the browser can't capture the mouse, move the cursor to the left or right edge to keep turning.
-Headshots do double damage. The pistol never runs out of ammo. Dead zombies sometimes drop
+Headshots do double damage. The pistol never runs out of ammo.
+The other guns are a rifle, a shotgun, an M16A4 that fires three-round bursts, a fully automatic P90,
+an AK-47 and a SCAR-L. Dead zombies sometimes drop
 health or ammo.
 
 You can climb the parked cars, but zombies can still reach you up there. Cars give low cover. Trucks,
@@ -99,6 +101,7 @@ Drawn by the game itself.
 | `dustfall/simulation.py` | Game rules, with no browser code |
 | `dustfall/boss.py`, `usher.py`, `projectionist.py` | How the bosses think |
 | `dustfall/physics.py`, `navigation.py` | Collision, ray casts and enemy pathfinding |
+| `dustfall/reloading.py` | How hands, magazines and shells move during a reload |
 | `dustfall/music.py` | The jukebox tunes and film music, as notes |
 | `dustfall/assist.py` | Aim help for touch screens |
 | `dustfall/web/` | Drawing, sound, HUD and input |

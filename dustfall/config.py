@@ -18,6 +18,8 @@ class WeaponSpec:
     ammo_drop: int = 0
     zoom: float = 1.25  # magnification when aiming down sights
     aimed_spread: float = 0.3  # share of the spread that is left when aiming
+    burst: int = 1  # shots for each pull of the trigger
+    burst_rest: float = 0.2  # seconds after a burst
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,10 @@ WEAPONS = {
     "pistol": WeaponSpec("Pistol", 26, 1, 0.17, 12, None, 1.0, 0.006, 0.018, False),
     "rifle": WeaponSpec("Rifle", 19, 1, 0.095, 30, 120, 1.7, 0.014, 0.011, True, 30, zoom=1.5),
     "shotgun": WeaponSpec("Shotgun", 13, 9, 0.8, 6, 24, 2.0, 0.055, 0.05, False, 6, zoom=1.2, aimed_spread=0.7),
+    "m16a4": WeaponSpec("M16A4", 25, 1, 0.065, 30, 90, 1.8, 0.008, 0.009, False, 15, zoom=1.65, burst=3),
+    "p90": WeaponSpec("P90", 14, 1, 0.065, 50, 150, 2.3, 0.022, 0.006, True, 25, zoom=1.35),
+    "ak47": WeaponSpec("AK-47", 28, 1, 0.115, 30, 90, 2.0, 0.017, 0.018, True, 15, zoom=1.4),
+    "scarl": WeaponSpec("SCAR-L", 21, 1, 0.098, 30, 90, 1.9, 0.01, 0.008, True, 15, zoom=1.5),
 }
 
 ENEMIES = {

@@ -2,14 +2,15 @@
 
 from math import ceil
 
-from .interop import element
+from ..config import WEAPONS
+from .interop import document, element
 
 
 class Hud:
     IDS = (
-        "hud", "health", "health-bar", "ammo", "reserve", "weapon", "wave", "remaining",
+        "hud", "touch", "health", "health-bar", "ammo", "reserve", "weapon", "wave", "remaining",
         "score", "crosshair", "hitmarker", "damage", "banner", "feed", "hint", "vignette",
-        "boss", "boss-name", "boss-bar",
+        "boss", "boss-name", "boss-bar", "guns",
     )
 
     def __init__(self):
@@ -17,6 +18,27 @@ class Hud:
         self.shown = {}
         self.touch = False  # Whether hints should name on-screen buttons
         self.timers = {}
+        self.guns_left = 0  # Seconds that the row of guns stays up
+        self.chips = []
+        for i, spec in enumerate(WEAPONS.values()):
+            chip = document.createElement("span")
+            chip.setAttribute("data-action", f"gun-{i}")
+            self.el["guns"].appendChild(chip)
+            self.chips.append((chip, spec.name))
+        self.use_touch(False)
+
+    def use_touch(self, touch):
+        """The guns can be tapped on a touch screen. With a keyboard, they show their numbers."""
+        self.touch = touch
+        self.el["touch" if touch else "hud"].appendChild(self.el["guns"])
+        for i, (chip, name) in enumerate(self.chips):
+            chip.textContent = name if touch else f"{i + 1}  {name}"
+
+    def show_guns(self, world, seconds=2.5):
+        self.guns_left = seconds
+        for i, ((chip, _), gun) in enumerate(zip(self.chips, world.weapons)):
+            chip.classList.toggle("on", i == world.current)
+            chip.classList.toggle("dry", gun.ammo == 0 and gun.reserve == 0)
 
     def text(self, name, value):
         """Set text, touching the page only when it has changed."""
@@ -34,6 +56,8 @@ class Hud:
         self.timers[name] = seconds
 
     def update(self, world, dt):
+        self.guns_left -= dt
+        self.style("guns", "display", "flex" if self.guns_left > 0 else "none")
         for name in list(self.timers):
             self.timers[name] -= dt
             if self.timers[name] <= 0:

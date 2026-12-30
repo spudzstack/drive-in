@@ -6,6 +6,7 @@ from dustfall import arena, config as cfg
 from dustfall.assist import aim_help
 from dustfall.music import BOSS, FILMS, JUKEBOX
 from dustfall.navigation import FlowField
+from dustfall.reloading import cues, load_shells, swap_magazine
 from dustfall.physics import make_box, move_body, overlaps, ray_box, ray_sphere, resolve_circle
 from dustfall.projectionist import ARMS, LAMP
 from dustfall.web.presence import Presence, bearing
@@ -240,6 +241,65 @@ class WeaponTests(unittest.TestCase):
                 world.step(DT, Controls(fire=True, fire_pressed=i == 0))
             used = full - world.weapon.ammo
             self.assertTrue(used == 1 if slot == 0 else used >= expected - 1, used)
+
+
+class ReloadTests(unittest.TestCase):
+    def test_everything_starts_and_ends_in_place(self):
+        for t in (0, 1):
+            hand, out, bolt = swap_magazine(t)
+            self.assertAlmostEqual(hand, 0)
+            self.assertAlmostEqual(out, 0)
+            self.assertAlmostEqual(bolt, 0)
+            self.assertAlmostEqual(load_shells(t, 6)[0], 0)
+
+    def test_the_hand_holds_the_magazine_whenever_it_is_out(self):
+        for i in range(101):
+            hand, out, bolt = swap_magazine(i / 100)
+            if out > 0.001:
+                self.assertGreater(hand, 0.99, i)
+            self.assertTrue(bolt == 0 or out < 0.001)
+
+    def test_each_sound_plays_once_whatever_the_frame_rate(self):
+        for steps in (9, 60, 200):
+            for shells, expected in ((0, ["out", "in", "bolt"]), (1, ["shell"]), (6, ["shell"] * 6)):
+                heard = [c for i in range(steps) for c in cues(i / steps, (i + 1) / steps, shells)]
+                self.assertEqual(heard, expected)
+
+
+class BurstTests(unittest.TestCase):
+    def fire(self, seconds, ammo=30, held=True):
+        world = quiet_world()
+        world.select(list(cfg.WEAPONS).index("m16a4"))
+        world.fire_timer = 0
+        world.weapon.ammo = ammo
+        for i in range(round(seconds / DT)):
+            world.step(DT, Controls(fire=held or i == 0, fire_pressed=i == 0))
+        return world
+
+    def test_one_pull_fires_three_rounds_held_or_not(self):
+        for held in (True, False):
+            self.assertEqual(self.fire(1, held=held).weapon.ammo, 27)
+
+    def test_a_burst_ends_with_the_magazine(self):
+        world = self.fire(3, ammo=2)
+        self.assertEqual((world.weapon.ammo, world.burst_left), (30, 0))
+
+    def test_switching_guns_stops_a_burst(self):
+        world = self.fire(DT)
+        world.select(0)
+        full = world.weapon.ammo
+        for _ in range(60):
+            world.step(DT, Controls())
+        self.assertEqual(world.weapon.ammo, full)
+
+    def test_no_gun_far_outclasses_the_others(self):
+        rates = {}
+        for name, s in cfg.WEAPONS.items():
+            if name not in ("pistol", "shotgun"):
+                ticks = lambda t: -(-t // DT) * DT
+                cycle = ticks(s.interval) * (s.burst - 1) + ticks(s.interval if s.burst == 1 else s.burst_rest)
+                rates[name] = s.damage * s.burst / cycle
+        self.assertLess(max(rates.values()) / min(rates.values()), 1.35, rates)
 
 
 def boss_world(seed=5, wave=cfg.BOSS_EVERY):
