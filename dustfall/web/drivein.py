@@ -5,8 +5,8 @@ from math import atan2, cos, pi, sin
 
 from .. import arena
 from .builder import Builder
-from .cinema import AMBER, TEAL, paint_poster, painted
 from .interop import js, mesh, three
+from .signs import AMBER, TEAL, paint_poster, painted
 
 NEON = "#ff4a4a"
 CHROME = "#c9ced2"

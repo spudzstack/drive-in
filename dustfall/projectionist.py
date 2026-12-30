@@ -28,7 +28,7 @@ ARMS = {  # An elbow and a wrist each
 
 
 class Projectionist(Boss):
-    ENTRANCE = (5, -22)  # Over the wall, from the cinema
+    ENTRANCE = (5, -22)  # Over the fence, from the movie screen
 
     def __init__(self, world, enemy):
         super().__init__(world, enemy)

@@ -140,7 +140,7 @@ class World:
         self.over = False
         self.boss = None
         self.lamps = [True] * len(arena.LAMPS)
-        self.power = True  # Neon and the cinema
+        self.power = True  # Neon and the movie
         self.flashlight = True
 
     @property

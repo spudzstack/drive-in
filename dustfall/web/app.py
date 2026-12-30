@@ -9,7 +9,7 @@ from .. import arena
 from ..assist import aim_help
 from ..config import BEAM_CHARGE, BEAM_TIME, BOSS_EVERY, EYE_HEIGHT
 from ..simulation import Controls, World
-from . import cinema, scenery
+from . import scenery
 from .audio import Audio
 from .effects import Effects
 from .giant import GiantEffects
@@ -118,7 +118,7 @@ class App:
         self.touch_grip = 1  # Slows looking around while on a target
         self.touching = False
         self.use_touch(phone)
-        self.title = TitleScreen(self.models.surfaces, cinema.build(self.models.surfaces))
+        self.title = TitleScreen(self.scene, self.models)
         self.menu = Menu(self.play, lambda: self.play(restart=True), self.show_title)
         self.new_game()
         self._bind_input()
@@ -300,6 +300,7 @@ class App:
 
     def show_title(self):
         self.on_title = True
+        self.title.show(True)
         self.hud.el["hud"].hidden = True
         self.new_game()
         self.menu.show("Play", "They come up after dark. Hold the lot.", best=self.best, title_scene=True)
@@ -311,6 +312,7 @@ class App:
         self.menu.hide()
         self.hud.el["hud"].hidden = False
         self.on_title = False
+        self.title.show(False)
         self.playing = True
         self.edge_turning = False
         if self.quality:
@@ -397,8 +399,12 @@ class App:
         self.last_time = now
         if self.on_title:
             self.title.update(dt)
+            self.effects.update(dt)
+            self.show_lights(dt)
+            self.flashlight.intensity = 0
+            self.redraw_shadows()
             self.renderer.clear()
-            self.renderer.render(self.title.scene, self.title.camera)
+            self.renderer.render(self.scene, self.title.camera)
             return
         if self.playing:
             self.turn_without_mouse(dt)
@@ -406,11 +412,11 @@ class App:
                 self.assist_aim(dt)
             if self.quality:
                 self.quality.frame(elapsed)
-                self.renderer.shadowMap.needsUpdate = self.shadow_turn = not self.shadow_turn
+            self.redraw_shadows()
             self.world.step(dt, self.controls())
             self.handle_events()
             self.sync(dt)
-            self.show_lights()
+            self.show_lights(dt)
             self.giant_effects.update(self.world.boss)
             self.groan(dt)
             self.presence.update(self.world, dt)
@@ -428,6 +434,11 @@ class App:
 
     def zoom(self):
         return 1 + (self.world.weapon.spec.zoom - 1) * self.world.sights
+
+    def redraw_shadows(self):
+        """Every other frame on phones. Elsewhere the renderer does it by itself."""
+        if self.quality:
+            self.renderer.shadowMap.needsUpdate = self.shadow_turn = not self.shadow_turn
 
     def place_camera(self, dt):
         fov = degrees(2 * atan(tan(radians(self.fov / 2)) / self.zoom()))
