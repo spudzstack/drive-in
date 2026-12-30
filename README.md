@@ -2,7 +2,7 @@
 
 A zombie wave-survival first-person shooter that runs in the browser and is written in Python.
 
-**[Play it in your browser](https://spudzstack.github.io/dustfall/)** on a computer, iPhone, iPad or Android device
+**[Play it in your browser](https://spudzstack.github.io/drive-in/)** on a computer, iPhone, iPad or Android device
 
 The Python code runs client-side through [PyScript](https://pyscript.net) (CPython compiled to
 WebAssembly). [Three.js](https://threejs.org) does the 3D drawing and is called from Python.
