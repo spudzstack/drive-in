@@ -44,6 +44,7 @@ BOSS_HINTS = {
 }
 
 
+# Saved scores and options keep the game's first name, "dustfall", so players don't lose them
 def load_number(key, default):
     try:
         return float(window.localStorage.getItem(f"dustfall.{key}") or default)

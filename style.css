@@ -61,7 +61,7 @@ body:not(.touch) .touch-only, .touch .key-only { display: none; }
   linear-gradient(90deg, rgb(3 6 8 / .8), rgb(3 6 8 / .25) 38%, transparent 55%); }
 #menu[data-mode=run] { background: linear-gradient(90deg, rgb(3 6 8 / .95), rgb(3 6 8 / .72) 50%, rgb(3 6 8 / .45)); }
 .panel { width: min(330px, 100%); }
-h1 { margin: 0; color: #4be81a; font-size: 72px; line-height: 1.2; text-transform: uppercase; }
+h1 { margin: 0; color: #4be81a; font-size: 44px; line-height: 1.2; text-transform: uppercase; }
 #logo { display: block; width: min(540px, 86vw); margin: 0 0 0 -34px; }
 h2 { margin: 0 0 4px; font-size: 34px; line-height: 1.1; color: #fff; }
 #menu-text { margin: 0 0 16px; font-size: 18px; line-height: 1.4; text-shadow: 0 1px 3px #000; }

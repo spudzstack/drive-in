@@ -3,37 +3,48 @@
 import random
 from math import cos, pi, sin
 
-WIDTH, HEIGHT = 1000, 400
-TOP, BOTTOM = 80, 250
+WIDTH, HEIGHT = 1000, 440
+TALL = 170  # Letter height before scaling
+
+# Each line of the title and the height of its top edge. Lines are scaled to the same width.
+LINES = (("DRIVE-IN MOVIE", 40), ("OF THE DEAD", 196))
+LEFT, LINE_WIDTH = 50, 900
 
 # Each letter: advance width, then strokes as points in a box 0-1 wide and 0-1 high
 LETTERS = {
-    "D": (108, [[(0, 0), (0, 1), (0.55, 0.95), (1, 0.62), (0.95, 0.3), (0.5, 0.02), (0, 0)]]),
-    "U": (106, [[(0, 0), (0.04, 0.72), (0.3, 1), (0.72, 0.98), (0.97, 0.7), (1, 0)]]),
-    "S": (98, [[(1, 0.12), (0.6, 0), (0.12, 0.08), (0.05, 0.34), (0.5, 0.5), (0.97, 0.66), (0.9, 0.93), (0.4, 1), (0, 0.86)]]),
-    "T": (100, [[(0, 0.02), (1, 0)], [(0.5, 0), (0.48, 1)]]),
-    "F": (90, [[(1, 0), (0, 0.02), (0.03, 1)], [(0.02, 0.48), (0.8, 0.46)]]),
+    " ": (58, []),
+    "-": (88, [[(0, 0.52), (1, 0.48)]]),
     "A": (112, [[(0, 1), (0.5, 0), (1, 1)], [(0.2, 0.68), (0.8, 0.66)]]),
-    "L": (88, [[(0, 0), (0.03, 1), (1, 0.96)]]),
+    "D": (108, [[(0, 0), (0, 1), (0.55, 0.95), (1, 0.62), (0.95, 0.3), (0.5, 0.02), (0, 0)]]),
+    "E": (94, [[(1, 0), (0, 0.02), (0.02, 1), (1, 0.97)], [(0.02, 0.5), (0.8, 0.48)]]),
+    "F": (90, [[(1, 0), (0, 0.02), (0.03, 1)], [(0.02, 0.48), (0.8, 0.46)]]),
+    "H": (108, [[(0, 0), (0.03, 1)], [(1, 0), (0.97, 1)], [(0.02, 0.5), (0.98, 0.47)]]),
+    "I": (50, [[(0.5, 0), (0.45, 1)]]),
+    "M": (134, [[(0, 1), (0.05, 0)], [(0.05, 0), (0.5, 0.7)], [(0.5, 0.7), (0.95, 0)], [(0.95, 0), (1, 1)]]),
+    "N": (112, [[(0, 1), (0.02, 0)], [(0.02, 0), (0.98, 1)], [(0.98, 1), (1, 0)]]),
+    "O": (114, [[(0.5, 0), (0.1, 0.05), (0, 0.5), (0.1, 0.95), (0.5, 1), (0.9, 0.95), (1, 0.5), (0.9, 0.05), (0.5, 0)]]),
+    "R": (106, [[(0.02, 1), (0, 0)], [(0, 0), (0.95, 0), (1, 0.5), (0.02, 0.54)], [(0.4, 0.54), (1, 1)]]),
+    "T": (100, [[(0, 0.02), (1, 0)], [(0.5, 0), (0.48, 1)]]),
+    "V": (108, [[(0, 0), (0.5, 1)], [(0.5, 1), (1, 0)]]),
 }
 
 
-def _strokes(word):
-    """Letter strokes in canvas pixels, bouncing up and down a little."""
+def _strokes(line):
+    """Letter strokes, bouncing up and down a little, and the width of the line."""
     rng = random.Random(5)  # Always the same logo
-    x = 62
+    x = 0
     placed = []
-    for i, letter in enumerate(word):
+    for i, letter in enumerate(line):
         advance, strokes = LETTERS[letter]
         w = advance - 44
-        rise, tilt = -14 * sin(i / (len(word) - 1) * pi) + rng.uniform(-7, 7), rng.uniform(-0.07, 0.07)
+        rise, tilt = -14 * sin(i / (len(line) - 1) * pi) + rng.uniform(-7, 7), rng.uniform(-0.07, 0.07)
         for stroke in strokes:
             placed.append([
-                (x + px * w - (py - 0.5) * tilt * 170, TOP + rise + py * (BOTTOM - TOP))
+                (x + px * w - (py - 0.5) * tilt * 170, rise + py * TALL)
                 for px, py in stroke
             ])
         x += advance + 12
-    return placed
+    return placed, x - 56
 
 
 def _drips(strokes):
@@ -41,7 +52,7 @@ def _drips(strokes):
     for stroke in strokes:
         low = sorted(stroke, key=lambda p: -p[1])[:2]
         for x, y in low:
-            if y > BOTTOM - 60:
+            if y > TALL - 60:
                 yield x + rng.uniform(-9, 9), y, rng.uniform(28, 105), rng.uniform(5, 9.5)
         for (ax, ay), (bx, by) in zip(stroke, stroke[1:]):
             if abs(by - ay) < 25 and rng.random() < 0.75:  # From the horizontals too
@@ -69,11 +80,20 @@ def _splatter(ctx):
             ctx.fill()
 
 
-def draw(canvas, word="DUSTFALL"):
+def draw(canvas):
     canvas.width, canvas.height = WIDTH, HEIGHT
     ctx = canvas.getContext("2d")
     _splatter(ctx)
-    strokes = _strokes(word)
+    for line, top in LINES:
+        strokes, width = _strokes(line)
+        ctx.save()
+        ctx.translate(LEFT, top)
+        ctx.scale(LINE_WIDTH / width, LINE_WIDTH / width)
+        _slime(ctx, strokes)
+        ctx.restore()
+
+
+def _slime(ctx, strokes):
     drips = list(_drips(strokes))
     ctx.lineCap = ctx.lineJoin = "round"
 
@@ -99,7 +119,7 @@ def draw(canvas, word="DUSTFALL"):
         ctx.restore()
         ctx.shadowBlur = 0
 
-    slime = ctx.createLinearGradient(0, TOP - 30, 0, BOTTOM + 90)
+    slime = ctx.createLinearGradient(0, -30, 0, TALL + 90)
     slime.addColorStop(0, "#a8ff3a")
     slime.addColorStop(0.45, "#3fe813")
     slime.addColorStop(1, "#1c9c08")

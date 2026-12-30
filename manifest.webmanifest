@@ -1,6 +1,6 @@
 {
-  "name": "Dustfall",
-  "short_name": "Dustfall",
+  "name": "Drive-In Movie of the Dead",
+  "short_name": "Drive-In",
   "description": "A zombie wave-survival first-person shooter written in Python.",
   "id": "./",
   "start_url": "./",

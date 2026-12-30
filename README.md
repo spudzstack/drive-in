@@ -1,4 +1,4 @@
-# Dustfall
+# Drive-In Movie of the Dead
 
 A zombie wave-survival first-person shooter that runs in the browser and is written in Python.
 
@@ -45,7 +45,7 @@ On a phone or tablet, on-screen controls appear by themselves:
 
 Touch aiming gets a little help near a zombie. Hold the phone sideways for a wider view. Android
 goes full screen when you press Play. On an iPhone, use Share, then Add to Home Screen, and open
-Dustfall from there to play without Safari's bars.
+the game from there to play without Safari's bars.
 
 Aiming down sights zooms in, tightens your shots and steadies recoil, but slows you down.
 If the browser can't capture the mouse, move the cursor to the left or right edge to keep turning.

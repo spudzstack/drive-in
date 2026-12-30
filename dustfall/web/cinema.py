@@ -18,7 +18,7 @@ def _sign(width, height, paint):
     return three.MeshBasicMaterial.new(js(map=texture))
 
 
-def _paint_marquee(ctx, w, h, lines=("TONIGHT ONLY", "DUSTFALL", "THE DEAD WALK")):
+def _paint_marquee(ctx, w, h, lines=("TONIGHT ONLY", "DRIVE-IN MOVIE", "OF THE DEAD")):
     glow = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w * 0.6)
     glow.addColorStop(0, "#fff0cf")
     glow.addColorStop(1, "#c08a62")
